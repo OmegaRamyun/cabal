@@ -10,6 +10,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as N from "../src/nostr.mjs";
+import * as E from "../src/envelope.mjs";
 import { mergeSyncedIntoStore } from "../src/sync-target.mjs";
 
 const T = "2026-11-25T10:00:00.000Z";
@@ -180,36 +181,46 @@ function recordingClient({ fetchEvents = [] } = {}) {
 const kinds = (events) => events.map((e) => e.kind);
 const postEventFor = (events, postId) =>
   events.find((e) => e.kind === N.KIND_APP_RECORD && N.decodeEvent(e)?.postId === postId);
+// V81: published events carry ciphertext — decode the decrypted copies
+// (what syncCampaign does on the real path) before asserting on content.
+const decryptedPublished = async (client, key) => {
+  const out = [];
+  for (const e of client.published) out.push({ ...e, content: await E.maybeDecrypt(e.content, key) });
+  return out;
+};
 
 // ---- Publish: post added after mount -------------------------------------
 test("V79b publish: post added after mount is published (kind 78) and survives locally", async () => {
   const client = recordingClient();
-  const panel = mountPanel({ me: { handle: "@alice" }, client, initial: mkCampaign() });
+  const initial = mkCampaign();
+  const panel = mountPanel({ me: { handle: "@alice" }, client, initial });
   // Composer adds a post AFTER the panel mounted; the store holds it, the
   // mount-time snapshot does not.
   panel.addToStore((c) => c.posts.push(newPost("pst_bbbb0002", "@alice")));
 
   await findButton(panel.root, "Publish my ring").click();
 
-  assert.ok(postEventFor(client.published, "pst_bbbb0002"), "kind 78 event for the just-added post must be sent");
-  assert.equal(N.decodeEvent(postEventFor(client.published, "pst_bbbb0002")).type, "post");
+  const published = await decryptedPublished(client, initial.key);
+  assert.ok(postEventFor(published, "pst_bbbb0002"), "kind 78 event for the just-added post must be sent");
+  assert.equal(N.decodeEvent(postEventFor(published, "pst_bbbb0002")).type, "post");
   const stored = panel.store()[0];
   assert.ok(stored.posts.some((p) => p.id === "pst_bbbb0002"), "just-added post must survive publish locally (was wiped to 0 by the stale stamp)");
   assert.equal(stored.posts.length, 2);
   assert.ok(Number.isInteger(stored.nostr?.createdAt), "publish still stamps");
-  const doc = JSON.parse(client.published.find((e) => e.kind === N.KIND_CAMPAIGN).content);
+  const doc = JSON.parse(published.find((e) => e.kind === N.KIND_CAMPAIGN).content);
   assert.ok(doc.posts.some((p) => p.id === "pst_bbbb0002"), "campaign doc on the relay carries the new post too");
   assert.deepEqual(kinds(client.published), [30378, 78, 78]);
 });
 
 test("V79b publish: assist added after mount is published (kind 78) and survives locally", async () => {
   const client = recordingClient();
-  const panel = mountPanel({ me: { handle: "@bob" }, client, initial: mkCampaign() });
+  const initial = mkCampaign();
+  const panel = mountPanel({ me: { handle: "@bob" }, client, initial });
   panel.addToStore((c) => c.posts[0].assists.push({ handle: "@bob", status: "contributed", contributedAt: T, note: "Shared it." }));
 
   await findButton(panel.root, "Publish my ring").click();
 
-  const ev = postEventFor(client.published, "pst_aaaa0001");
+  const ev = postEventFor(await decryptedPublished(client, initial.key), "pst_aaaa0001");
   assert.ok(ev, "kind 78 event for the just-added assist must be sent");
   assert.equal(N.decodeEvent(ev).type, "assist");
   assert.equal(N.decodeEvent(ev).data.handle, "@bob");
@@ -232,12 +243,13 @@ test("V79b publish: post added mid-publish gets a re-publish pass instead of bei
     }
     return r;
   };
-  const panel = mountPanel({ me: { handle: "@alice" }, client, initial: mkCampaign() });
+  const initial = mkCampaign();
+  const panel = mountPanel({ me: { handle: "@alice" }, client, initial });
 
   await findButton(panel.root, "Publish my ring").click();
 
   assert.ok(midAdded, "harness must have added the post mid-publish");
-  assert.ok(postEventFor(client.published, "pst_mid00001"), "mid-publish post must be sent by the re-publish pass");
+  assert.ok(postEventFor(await decryptedPublished(client, initial.key), "pst_mid00001"), "mid-publish post must be sent by the re-publish pass");
   assert.equal(client.published.filter((e) => e.kind === N.KIND_CAMPAIGN).length, 2, "second pass republishes the campaign doc");
   const stored = panel.store()[0];
   assert.ok(stored.posts.some((p) => p.id === "pst_mid00001"), "mid-publish post must survive locally");
