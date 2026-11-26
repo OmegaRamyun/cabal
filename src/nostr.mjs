@@ -1224,7 +1224,16 @@ export async function syncCampaign(client, localCampaigns, campaignId, pubkey, o
     // unchanged. Encrypted-but-undecryptable events are dropped and counted.
     // Without the campaign key (read-only ring) nothing is attempted; the
     // encrypted events then fail decode as "undecodable", as before.
-    const key = authKeyFor(local, campaignId);
+    // V81 (coordinator fix, live verification 2026-11-26): the decrypt key
+    // must ALSO fall back to opts.auth when it is a campaign-key string.
+    // On invite join the campaign is not local yet, so authKeyFor() is
+    // null — but the link key arrived as opts.auth (app.js #c= handler)
+    // and AUTH already uses it. Without this fallback the join fetch
+    // returns ciphertext, decode fails "undecodable", and no new member
+    // can ever join an encrypted ring. A memberSigner function is never
+    // a decrypt key (guarded by the string + isValidCampaignKey check).
+    const key = authKeyFor(local, campaignId)
+      ?? (typeof opts.auth === "string" && isValidCampaignKey(opts.auth) ? opts.auth : null);
     let decryptFailed = 0;
     if (key) {
       const decrypted = [];

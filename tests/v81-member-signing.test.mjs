@@ -105,6 +105,34 @@ test("publishCampaign with campaignEventOnly publishes just the campaign doc (jo
   assert.ok(res.campaign, "the republish stamps the campaign as published");
 });
 
+// ---- invite join: link key must decrypt (live-verification bug, 2026-11-26) ----
+test("syncCampaign decrypts with the link key (opts.auth) when the campaign is not local — invite join", async () => {
+  const st = mem();
+  const ensured = M.ensureMemberInDoc(mkCampaign(), st);
+  const pub = fakeClient();
+  await N.publishCampaign(pub, ensured.campaign, { memberKeypair: ensured.memberKeypair, backup: "never" });
+  const fetchClient = fakeClient();
+  fetchClient.published.push(...pub.published);
+  // Bob: empty local state, link key as opts.auth, campaign pubkey known from the link.
+  const res = await N.syncCampaign(fetchClient, [], "cmp_ring00001", N.campaignPubkey(ensured.campaign), { auth: campKP.key });
+  assert.equal(res.decryptFailed, 0, "link key decrypts both events");
+  const found = res.campaigns.find((c) => c.id === "cmp_ring00001");
+  assert.ok(found, "the ring is found on join");
+  assert.equal(found.posts.length, 1, "the post merges on join");
+  assert.deepEqual(M.memberPubkeys(found), [ensured.memberKeypair.pubkey]);
+});
+
+test("syncCampaign without any key leaves encrypted events undecodable (read-only ring cannot read ciphertext)", async () => {
+  const st = mem();
+  const ensured = M.ensureMemberInDoc(mkCampaign(), st);
+  const pub = fakeClient();
+  await N.publishCampaign(pub, ensured.campaign, { memberKeypair: ensured.memberKeypair, backup: "never" });
+  const fetchClient = fakeClient();
+  fetchClient.published.push(...pub.published);
+  const res = await N.syncCampaign(fetchClient, [], "cmp_ring00001", N.campaignPubkey(ensured.campaign));
+  assert.equal(res.campaigns.length, 0, "no campaign merges without the key");
+});
+
 // ---- round-trip: member-signed post survives fetch + merge ------------------
 test("round-trip: a member-signed post published on a V81 ring is accepted by syncCampaign's merge", async () => {
   const st = mem();
