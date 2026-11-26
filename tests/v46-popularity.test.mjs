@@ -21,21 +21,21 @@ describe("V46 countFormatUsage", () => {
     const events = [
       {
         id: "ev1",
-        kind: 30078,
+        kind: 30378,
         pubkey: PK_A,
         tags: [["d", "cabal:cmp_1"], ["t", "cabal:format:fmt_launch"]],
         content: JSON.stringify({ id: "cmp_1", formatId: "fmt_launch" }),
       },
       {
         id: "ev2",
-        kind: 30078,
+        kind: 30378,
         pubkey: PK_A,
         tags: [["d", "cabal:cmp_1"], ["t", "cabal:format:fmt_launch"]],
         content: JSON.stringify({ id: "cmp_1", formatId: "fmt_launch", title: "Updated" }),
       },
       {
         id: "ev3",
-        kind: 30078,
+        kind: 30378,
         pubkey: PK_B,
         tags: [["d", "cabal:cmp_2"], ["t", "cabal:format:fmt_launch"]],
         content: JSON.stringify({ id: "cmp_2", formatId: "fmt_launch" }),
@@ -55,21 +55,21 @@ describe("V46 countFormatUsage", () => {
     const events = [
       {
         id: "ev_content",
-        kind: 30078,
+        kind: 30378,
         pubkey: PK_A,
         tags: [["t", "cabal:format:fmt_tag_fallback"]],
         content: JSON.stringify({ id: "cmp_1", formatId: "fmt_from_content" }),
       },
       {
         id: "ev_tag_only",
-        kind: 30078,
+        kind: 30378,
         pubkey: PK_B,
         tags: [["t", "cabal"], ["t", "cabal:format:fmt_tag_fallback"]],
         content: JSON.stringify({ id: "cmp_2" }),
       },
       {
         id: "ev_empty_content",
-        kind: 30078,
+        kind: 30378,
         pubkey: PK_C,
         tags: [["t", "cabal:format:fmt_tag_fallback"]],
         content: "",
@@ -140,17 +140,17 @@ describe("V46 countFormatUsage", () => {
       "not-an-event",
       42,
       {},
-      // Malformed JSON content on kind 30078
-      { id: "bad1", kind: 30078, pubkey: PK_A, tags: [["t", "cabal:format:fmt_x"]], content: "{broken json" },
-      // Non-object JSON content on kind 30078
-      { id: "bad2", kind: 30078, pubkey: PK_A, tags: [["t", "cabal:format:fmt_x"]], content: "[1, 2, 3]" },
-      // Missing pubkey on kind 30078
-      { id: "bad3", kind: 30078, tags: [["t", "cabal:format:fmt_x"]], content: "{}" },
+      // Malformed JSON content on kind 30378
+      { id: "bad1", kind: 30378, pubkey: PK_A, tags: [["t", "cabal:format:fmt_x"]], content: "{broken json" },
+      // Non-object JSON content on kind 30378
+      { id: "bad2", kind: 30378, pubkey: PK_A, tags: [["t", "cabal:format:fmt_x"]], content: "[1, 2, 3]" },
+      // Missing pubkey on kind 30378
+      { id: "bad3", kind: 30378, tags: [["t", "cabal:format:fmt_x"]], content: "{}" },
       // Unknown kind
       { id: "bad4", kind: 0, pubkey: PK_A, tags: [["t", "cabal:format:fmt_x"]], content: '{"formatId":"fmt_x"}' },
       { id: "bad5", kind: 7, pubkey: PK_A, tags: [["t", "cabal:format:fmt_x"]], content: "+" },
       // No format reference
-      { id: "bad6", kind: 30078, pubkey: PK_A, tags: [["t", "cabal"]], content: '{"id":"cmp_1"}' },
+      { id: "bad6", kind: 30378, pubkey: PK_A, tags: [["t", "cabal"]], content: '{"id":"cmp_1"}' },
       { id: "bad7", kind: 78, pubkey: PK_A, tags: [["t", "cabal:format:"]], content: "empty id" },
       { id: "bad8", kind: 1, pubkey: PK_A, tags: "not-an-array", content: "" }, // legacy kind 1, still ignored when malformed
     ];
@@ -246,7 +246,7 @@ describe("V46 filtersForFormat & formatTag", () => {
     assert.equal(formatTag(null), null);
 
     assert.deepEqual(filtersForFormat("fmt_devlog"), {
-      kinds: [78, 1, 30078],
+      kinds: [78, 1, 30378],
       "#t": ["cabal:format:fmt_devlog"],
     });
     assert.equal(filtersForFormat("  "), null);
@@ -337,8 +337,8 @@ describe("V46 queryFormatUsage (relay client integration)", () => {
     // Verify exact REQ filter shape sent to answering relays
     assert.equal(sentReqs.length, 2);
     assert.deepEqual(sentReqs[0].filters, [
-      { kinds: [78, 1, 30078], "#t": ["cabal:format:fmt_launch"] },
-      { kinds: [78, 1, 30078], "#t": ["cabal:format:fmt_clip"] },
+      { kinds: [78, 1, 30378], "#t": ["cabal:format:fmt_launch"] },
+      { kinds: [78, 1, 30378], "#t": ["cabal:format:fmt_clip"] },
     ]);
   });
 

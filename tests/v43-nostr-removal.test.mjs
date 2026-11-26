@@ -70,7 +70,7 @@ function fakeRelayClass(store) {
   };
 }
 
-test("removal event round-trip via relay client: kind 30078, newer created_at, no key leaked", async () => {
+test("removal event round-trip via relay client: kind 30378, newer created_at, no key leaked", async () => {
   const store = [];
   const client = N.createRelayClient({ relays: ["wss://relay.example"], WebSocketImpl: fakeRelayClass(store), timeoutMs: 200 });
 
@@ -84,7 +84,7 @@ test("removal event round-trip via relay client: kind 30078, newer created_at, n
 
   const afterRemove = removedCampaign(syncedBefore);
   const res = await N.publishRemoval(client, afterRemove, { by: "@alice", createdAt: T_REMOVE_SEC });
-  assert.equal(res.kind, 30078);
+  assert.equal(res.kind, 30378);
   assert.equal(res.relays["wss://relay.example"].ok, true);
   assert.equal(await N.verifyEvent(res.event), true);
   assert.ok(res.event.created_at > syncedBefore.nostr.createdAt);

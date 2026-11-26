@@ -40,7 +40,8 @@ test("kinds: KIND_APP_RECORD is 78, KIND_AUTH is 22242, legacy kind 1 is decode-
   assert.equal(N.KIND_APP_RECORD, 78);
   assert.equal(N.KIND_AUTH, 22242);
   assert.equal(N.KIND_LEGACY_NOTE, 1);
-  assert.equal(N.KIND_CAMPAIGN, 30078);
+  assert.equal(N.KIND_CAMPAIGN, 30378);
+  assert.equal(N.KIND_CAMPAIGN_LEGACY, 30078);
   assert.equal(N.KIND_NOTE, undefined, "KIND_NOTE must not survive the migration — nothing may alias kind 1 for construction");
 });
 
@@ -49,7 +50,7 @@ test("postEvent produces kind 78 with the same tags/content as before", async ()
   const ev = N.postEvent(c, mkPost(), { createdAt: 1001 });
   assert.equal(ev.kind, 78);
   assert.equal(ev.created_at, 1001);
-  assert.deepEqual(ev.tags.find((t) => t[0] === "a"), ["a", `30078:${kp.pubkey}:cabal:cmp_v79test01`]);
+  assert.deepEqual(ev.tags.find((t) => t[0] === "a"), ["a", `30378:${kp.pubkey}:cabal:cmp_v79test01`]);
   assert.deepEqual(ev.tags.find((t) => t[0] === "cabal-post"), ["cabal-post", "pst_v79test01"]);
   assert.ok(ev.tags.some((t) => t[0] === "t" && t[1] === "cabal"));
   assert.deepEqual(ev.tags.find((t) => t[0] === "t" && t[1].startsWith("cabal:format:")), ["t", "cabal:format:fmt_v79test1"]);
@@ -71,7 +72,7 @@ test("encryptionEvent produces kind 78 with the same tags/content as before", as
   const ev = N.encryptionEvent(c, mkPost(), mkAssist(), { postEventId: pe.id, createdAt: 1002 });
   assert.equal(ev.kind, 78);
   assert.deepEqual(ev.tags.find((t) => t[0] === "e"), ["e", pe.id]);
-  assert.deepEqual(ev.tags.find((t) => t[0] === "a"), ["a", `30078:${kp.pubkey}:cabal:cmp_v79test01`]);
+  assert.deepEqual(ev.tags.find((t) => t[0] === "a"), ["a", `30378:${kp.pubkey}:cabal:cmp_v79test01`]);
   assert.deepEqual(ev.tags.find((t) => t[0] === "cabal-post"), ["cabal-post", "pst_v79test01"]);
   const body = JSON.parse(ev.content);
   assert.equal(body.handle, "@b");
@@ -85,16 +86,16 @@ test("encryptionEvent produces kind 78 with the same tags/content as before", as
   assert.equal(d.postEventId, pe.id);
 });
 
-test("filtersForCampaign queries kinds [30078, 78], not [30078, 1]", () => {
+test("filtersForCampaign queries kinds [30378, 30078, 78], not [30078, 1]", () => {
   const withKey = N.filtersForCampaign("cmp_v79test01", kp.pubkey);
   assert.deepEqual(withKey, [
-    { kinds: [30078], "#d": ["cabal:cmp_v79test01"], authors: [kp.pubkey] },
-    { kinds: [78], authors: [kp.pubkey], "#a": [`30078:${kp.pubkey}:cabal:cmp_v79test01`] },
+    { kinds: [30378, 30078], "#d": ["cabal:cmp_v79test01"], authors: [kp.pubkey] },
+    { kinds: [78], authors: [kp.pubkey], "#a": [`30378:${kp.pubkey}:cabal:cmp_v79test01`] },
   ]);
   assert.equal(JSON.stringify(withKey).includes('"kinds":[1]'), false);
   // Without a pubkey the campaign event is found first; still no kind 1.
   assert.deepEqual(N.filtersForCampaign("cmp_v79test01"), [
-    { kinds: [30078], "#d": ["cabal:cmp_v79test01"] },
+    { kinds: [30378, 30078], "#d": ["cabal:cmp_v79test01"] },
   ]);
 });
 
@@ -109,12 +110,12 @@ test("decodeEvent accepts kind 78 AND legacy kind 1 post/assist events", async (
   // builders never produce these anymore; decode must still merge them.
   const legacyPost = await N.signEvent({
     kind: 1, created_at: 1001,
-    tags: [["a", `30078:${kp.pubkey}:cabal:cmp_v79test01`], ["t", "cabal"], ["cabal-post", "pst_v79test01"]],
+    tags: [["a", `30378:${kp.pubkey}:cabal:cmp_v79test01`], ["t", "cabal"], ["cabal-post", "pst_v79test01"]],
     content: JSON.stringify(mkPost()),
   }, c.key);
   const legacyAssist = await N.signEvent({
     kind: 1, created_at: 1002,
-    tags: [["e", legacyPost.id], ["a", `30078:${kp.pubkey}:cabal:cmp_v79test01`], ["t", "cabal"], ["cabal-post", "pst_v79test01"]],
+    tags: [["e", legacyPost.id], ["a", `30378:${kp.pubkey}:cabal:cmp_v79test01`], ["t", "cabal"], ["cabal-post", "pst_v79test01"]],
     content: JSON.stringify(mkAssist()),
   }, c.key);
   const dp = N.decodeEvent(legacyPost);
@@ -366,13 +367,13 @@ test("publishCampaign / publishRemoval / publishAdoption publish zero kind 1 eve
   c.posts[0].assists = [mkAssist()];
   await N.publishCampaign(client, c);
   assert.ok(published.length >= 3, "campaign + post + assist published");
-  assert.deepEqual([...new Set(published.map((e) => e.kind))].sort((a, b) => a - b), [78, 30078]);
+  assert.deepEqual([...new Set(published.map((e) => e.kind))].sort((a, b) => a - b), [78, 30378]);
   assert.equal(published.filter((e) => e.kind === 1).length, 0);
 
   const rem = await N.publishRemoval(client, { ...c, members: [], removedMembers: [{ handle: "@b", removedAt: T, removedBy: "@a" }] }, { by: "@a", createdAt: 2000 });
-  assert.equal(rem.kind, 30078);
+  assert.equal(rem.kind, 30378);
   const adop = await N.publishAdoption(client, { ...c, formatIds: ["fmt_v79test1"] }, { createdAt: 2001 });
-  assert.equal(adop.kind, 30078);
+  assert.equal(adop.kind, 30378);
   assert.equal(published.filter((e) => e.kind === 1).length, 0, "still zero kind 1 events after removal + adoption");
   for (const e of published) assert.equal(await N.verifyEvent(e), true);
 });

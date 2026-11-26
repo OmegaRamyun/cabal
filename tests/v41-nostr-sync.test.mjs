@@ -52,7 +52,7 @@ test("npub known vector round-trips; bad checksum rejected", () => {
 test("naddr round-trip", () => {
   const pk = S.getPublicKey(S.generateSecretKey());
   const n = N.naddrEncode({ identifier: "cabal:cmp_abc12345", pubkey: pk, relays: ["wss://nos.lol"] });
-  assert.deepEqual(N.naddrDecode(n), { identifier: "cabal:cmp_abc12345", pubkey: pk, kind: 30078, relays: ["wss://nos.lol"] });
+  assert.deepEqual(N.naddrDecode(n), { identifier: "cabal:cmp_abc12345", pubkey: pk, kind: 30378, relays: ["wss://nos.lol"] });
 });
 test("per-user key vault, nsec, import, and onboarding copy are completely removed", () => {
   for (const removed of ["createKeyVault", "generateKeypair", "importKey", "nsecEncode", "nsecDecode"]) {
@@ -131,7 +131,7 @@ const mkCampaign = (overrides = {}) => ({
 test("event builders strip campaign key; signing with campaign key verifies", async () => {
   const c = mkCampaign();
   const ce = await N.signEvent(N.campaignEvent(c, { createdAt: 1000 }), c.key);
-  assert.equal(ce.kind, 30078);
+  assert.equal(ce.kind, 30378);
   assert.equal(ce.pubkey, campKP.pubkey);
   assert.deepEqual(ce.tags[0], ["d", "cabal:cmp_ring00001"]);
   assert.equal(JSON.stringify(ce).includes(c.key), false, "campaign key must never appear in campaign event");
@@ -142,7 +142,7 @@ test("event builders strip campaign key; signing with campaign key verifies", as
 
   const pe = await N.signEvent(N.postEvent(c, { ...c.posts[0], key: c.key }, { createdAt: 1001 }), c.key);
   assert.equal(pe.pubkey, campKP.pubkey);
-  assert.equal(pe.tags.find((t) => t[0] === "a")[1], `30078:${campKP.pubkey}:cabal:cmp_ring00001`);
+  assert.equal(pe.tags.find((t) => t[0] === "a")[1], `30378:${campKP.pubkey}:cabal:cmp_ring00001`);
   assert.equal(JSON.stringify(pe).includes(c.key), false, "campaign key must never appear in post event");
   assert.equal(N.decodeEvent(pe).type, "post");
 
@@ -308,7 +308,7 @@ test("publishCampaign signs with campaign key, filters by handle when given, and
     { handle: "@b", status: "contributed", contributedAt: T },
   ];
   await N.publishCampaign(client, c, { handle: "@a" });
-  assert.equal(published.filter((e) => e.kind === 30078).length, 1);
+  assert.equal(published.filter((e) => e.kind === 30378).length, 1);
   assert.equal(published.filter((e) => e.kind === 78).length, 2); // @a's post + @a's assist (V79: kind 78, was kind 1)
   for (const e of published) {
     assert.equal(e.pubkey, campKP.pubkey);

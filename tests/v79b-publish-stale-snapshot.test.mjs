@@ -199,7 +199,7 @@ test("V79b publish: post added after mount is published (kind 78) and survives l
   assert.ok(Number.isInteger(stored.nostr?.createdAt), "publish still stamps");
   const doc = JSON.parse(client.published.find((e) => e.kind === N.KIND_CAMPAIGN).content);
   assert.ok(doc.posts.some((p) => p.id === "pst_bbbb0002"), "campaign doc on the relay carries the new post too");
-  assert.deepEqual(kinds(client.published), [30078, 78, 78]);
+  assert.deepEqual(kinds(client.published), [30378, 78, 78]);
 });
 
 test("V79b publish: assist added after mount is published (kind 78) and survives locally", async () => {
