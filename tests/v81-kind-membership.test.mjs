@@ -104,7 +104,9 @@ test("decodeEvent accepts legacy kind 1 post/assist with either a-tag kind", asy
 test("filtersForCampaign queries both campaign kinds", () => {
   assert.deepEqual(N.filtersForCampaign("cmp_v81test01", campKP.pubkey), [
     { kinds: [30378, 30078], "#d": ["cabal:cmp_v81test01"], authors: [campKP.pubkey] },
-    { kinds: [78], authors: [campKP.pubkey], "#a": [`30378:${campKP.pubkey}:cabal:cmp_v81test01`] },
+    // V81 (Track C decision, merged): the posts filter carries NO `authors` —
+    // member-signed posts are authored by member keys; the `#a` tag scopes it.
+    { kinds: [78], "#a": [`30378:${campKP.pubkey}:cabal:cmp_v81test01`] },
   ]);
   assert.deepEqual(N.filtersForCampaign("cmp_v81test01"), [
     { kinds: [30378, 30078], "#d": ["cabal:cmp_v81test01"] },

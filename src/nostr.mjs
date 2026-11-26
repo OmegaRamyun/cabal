@@ -56,6 +56,10 @@ export const KIND_LEGACY_NOTE = 1;
 export const KIND_AUTH = 22242;
 export const STORAGE_KEYS = Object.freeze({
   relays: "cabal.v2.relays",
+  // V81 — per-campaign rendezvous relays: campaignId -> [relay urls].
+  // localStorage-only; the relays themselves are the adopted link relays,
+  // so they are already visible + removable in the Relays panel.
+  rendezvous: "cabal.v2.rendezvous",
 });
 
 // V47: relay.nostr.band was dropped — it timed out twice from a live browser
@@ -733,13 +737,16 @@ export function loadSnapshot(localCampaigns, snapshot) {
   return list.some((c) => c.id === snapshot.id) ? list : [...list, cloneCampaign(snapshot)];
 }
 
-/** Relay filters to fetch a campaign. Without the campaign pubkey we find the campaign event first. */
-export function filtersForCampaign(campaignId, pubkey) {
+/** Relay filters to fetch a campaign. Without the campaign pubkey we find the campaign event first.
+ * V81: opts { since, limit } add `since`/`limit` to the filters when given
+ * (incremental sync — see syncCampaign); omitted entirely when absent, so
+ * the first fetch (no watermark) still fetches full state. */
+export function filtersForCampaign(campaignId, pubkey, { since, limit } = {}) {
   // V81: the campaign-doc filter queries BOTH kinds — a legacy ring's doc
   // is kind 30078, and querying only 30378 would make legacy rings
   // unfetchable. (The V79 precedent — legacy kind 1 posts NOT queried
   // because the campaign doc carries the posts — does not apply here; the
-  // doc itself moved.) No since/limit opts: Track C owns those.
+  // doc itself moved.)
   const f = [{ kinds: [KIND_CAMPAIGN, KIND_CAMPAIGN_LEGACY], "#d": [`cabal:${campaignId}`] }];
   if (pubkey) {
     f[0].authors = [pubkey];
@@ -747,11 +754,22 @@ export function filtersForCampaign(campaignId, pubkey) {
     // Legacy kind 1 events are NOT queried (decodeEvent still accepts them
     // if they arrive another way); the campaign doc carries the posts, so
     // legacy rings are not stranded by the narrower filter.
-    // OPEN (V81, for Track C / coordinator): this posts filter still uses
-    // authors:[campaign pubkey], but member-signed posts are authored by
-    // member keys, not the campaign key — see tasks/v81-kind-membership.md.
-    f.push({ kinds: [KIND_APP_RECORD], authors: [pubkey], "#a": [campaignAddress(pubkey, campaignId)] });
+    // V81 DECISION (Track C, closing Track A's open item): the posts filter
+    // has NO `authors` — only kinds + the `#a` campaign-address tag.
+    // Member-signed posts are authored by member keys, not the campaign
+    // key, so `authors: [campaign pubkey]` would silently miss them.
+    // The `#a` tag already scopes precisely to this campaign (it embeds
+    // the campaign pubkey + id). The rejected alternative — passing the
+    // membership list in — goes stale: members join after the link is
+    // issued, and a stale authors list would silently miss a new member's
+    // posts. Enforcement is client-side anyway (applyRelayEvents rejects
+    // non-member writes against the membership doc). The campaign-doc
+    // filter above KEEPS `authors: [pubkey]` because the doc / membership
+    // doc are still signed by the campaign key.
+    f.push({ kinds: [KIND_APP_RECORD], "#a": [campaignAddress(pubkey, campaignId)] });
   }
+  if (Number.isInteger(since) && since > 0) for (const x of f) x.since = since;
+  if (Number.isInteger(limit) && limit > 0) for (const x of f) x.limit = limit;
   return f;
 }
 
@@ -786,6 +804,55 @@ export const addRelay = (url, storage) => {
 export const removeRelay = (url, storage) => saveRelays(loadRelays(storage).relays.filter((r) => r !== url), storage);
 /** Opt-in: the user taps "Use the suggested relays". Nothing is published until they do. */
 export const useDefaultRelays = (storage) => saveRelays([...DEFAULT_RELAYS], storage);
+
+// ---------------------------------------------------------------------------
+// V81 — relay adoption (V80 folded in): union fetch + adopt-on-success.
+// The user deliberately opened this ring's invite link, and adoption is
+// visible (the relay appears in the Relays panel) + reversible (Remove
+// button) — that is the consent basis; see tasks/v81-relay-adoption.md.
+// A dead/unreachable relay in a link is NEVER adopted: only relays that
+// actually answered a fetch are adoptable.
+// ---------------------------------------------------------------------------
+/** Deduped, normalized union of configured + link relays (order preserved). Pure. */
+export function unionRelays(configured, linkRelays) {
+  return [...new Set([...(configured ?? []), ...(linkRelays ?? [])].map(normalizeRelayUrl).filter(Boolean))];
+}
+/** Only the link relays that actually answered a fetch. Pure. */
+export function adoptableRelays(linkRelays, answeredRelays) {
+  const answered = new Set((answeredRelays ?? []).map(normalizeRelayUrl).filter(Boolean));
+  return [...new Set((linkRelays ?? []).map(normalizeRelayUrl).filter(Boolean))].filter((u) => answered.has(u));
+}
+/** Persist the answered link relays into the stored list. Returns { added, relays }. */
+export function adoptLinkRelays(storage, linkRelays, answeredRelays) {
+  const current = loadRelays(storage).relays;
+  const added = adoptableRelays(linkRelays, answeredRelays).filter((u) => !current.includes(u));
+  if (!added.length) return { added: [], relays: current };
+  return { added, relays: saveRelays([...current, ...added], storage) };
+}
+
+/**
+ * V81 — per-campaign rendezvous persistence (localStorage `cabal.v2.rendezvous`,
+ * a JSON map campaignId -> [relay urls]). The rendezvous relay is the relay
+ * the ring lives on (taken from the invite link, adopted on success); it is
+ * per-campaign, localStorage-only, and the relays themselves are the adopted
+ * link relays, so they stay visible and removable in the Relays panel —
+ * there is no second, hidden relay list. Pure storage helpers.
+ */
+export function getRendezvousRelays(storage, campaignId) {
+  const map = readJson(storageOf(storage), STORAGE_KEYS.rendezvous, null);
+  if (!map || typeof map !== "object" || Array.isArray(map) || !Array.isArray(map[campaignId])) return [];
+  return [...new Set(map[campaignId].map(normalizeRelayUrl).filter(Boolean))];
+}
+/** Store (or clear, when `relays` is empty) the rendezvous relays for one campaign. Returns the stored list. */
+export function setRendezvousRelays(storage, campaignId, relays) {
+  const st = storageOf(storage);
+  const map = readJson(st, STORAGE_KEYS.rendezvous, null);
+  const next = (map && typeof map === "object" && !Array.isArray(map)) ? { ...map } : {};
+  const list = [...new Set((relays ?? []).map(normalizeRelayUrl).filter(Boolean))];
+  if (list.length) next[campaignId] = list; else delete next[campaignId];
+  writeJson(st, STORAGE_KEYS.rendezvous, next);
+  return list;
+}
 
 // ---------------------------------------------------------------------------
 // NIP-42 AUTH (V79)
@@ -1061,12 +1128,42 @@ export function relayStatus(configured, relays, statusMap) {
 }
 
 /**
+ * V81 — incremental-sync watermark. Pure: returns a clone with
+ * `nostr.lastSeenAt` raised to `maxCreatedAt` (never lowered, never set
+ * from a non-positive value). The watermark is the max `created_at` seen
+ * from the relay; the next sync passes it as `since`, so the ring never
+ * re-fetches full state. Merge is idempotent, so events equal to the
+ * watermark re-arriving (Nostr `since` is inclusive) is fine.
+ */
+export function stampWatermark(campaign, maxCreatedAt) {
+  if (!campaign || typeof campaign !== "object") return campaign;
+  if (!Number.isInteger(maxCreatedAt) || maxCreatedAt <= 0) return campaign;
+  const c = structuredClone(campaign);
+  const prev = Number.isInteger(c.nostr?.lastSeenAt) ? c.nostr.lastSeenAt : 0;
+  c.nostr = { ...(c.nostr ?? {}), lastSeenAt: Math.max(prev, maxCreatedAt) };
+  return c;
+}
+
+/** The stored watermark for a campaign (0 = never synced = first fetch has no watermark, fetches full state). */
+export const lastSeenAt = (campaign) =>
+  Number.isInteger(campaign?.nostr?.lastSeenAt) ? campaign.nostr.lastSeenAt : 0;
+
+/**
  * One sync pass for one campaign: fetch -> decrypt -> merge. Returns the new
  * campaigns list; on any relay trouble it returns local state untouched
  * (best-effort). The result is the applyRelayEvents result PLUS an additive
  * `decryptFailed: n` — the count of fetched events that were encrypted but
  * could not be decrypted (dropped before merge; a wrong/rotated key shows
  * up here, not as a merge error).
+ * V81: incremental — when the campaign carries a `nostr.lastSeenAt`
+ * watermark the fetch passes `since` + a `limit` (default 500, overridable
+ * via opts.limit) and stamps the max `created_at` seen back into
+ * `nostr.lastSeenAt` after a successful fetch+merge. V81: `opts.memberSigner`
+ * (a (relayUrl, challenge) => signed kind 22242 event function built from
+ * the member secret key, wired by the coordinator) is the NIP-42 auth
+ * credential when supplied; without it, falls back to the existing
+ * campaign-key auth exactly as before. Never constructs a member-key
+ * signer here — the seam is the contract (Track A owns membership.mjs).
  */
 export async function syncCampaign(client, localCampaigns, campaignId, pubkey, opts = {}) {
   const local = localCampaigns ?? [];
@@ -1075,12 +1172,18 @@ export async function syncCampaign(client, localCampaigns, campaignId, pubkey, o
     // V79: fetch authenticates as the ring when this browser holds the
     // campaign key (NIP-42 AUTH, per-op `auth`); read-only rings fetch
     // unauthenticated, best effort. opts.auth overrides the local key.
-    const auth = opts.auth ?? authKeyFor(local, campaignId);
+    // V81: opts.memberSigner wins over both — member-key AUTH, same seam
+    // as createRelayClient's `auth` signer function.
+    const auth = opts.memberSigner ?? opts.auth ?? authKeyFor(local, campaignId);
     const fetchOpts = auth ? { auth } : undefined;
-    let events = await client.fetch(filtersForCampaign(campaignId, known), fetchOpts);
+    const watermark = lastSeenAt(local.find((c) => c.id === campaignId));
+    const filterOpts = watermark > 0
+      ? { since: watermark, limit: opts.limit ?? 500 }
+      : (opts.limit ? { limit: opts.limit } : {});
+    let events = await client.fetch(filtersForCampaign(campaignId, known, filterOpts), fetchOpts);
     if (!known) {
-      const camp = events.find((e) => e.kind === KIND_CAMPAIGN);
-      if (camp) events = events.concat(await client.fetch(filtersForCampaign(campaignId, camp.pubkey), fetchOpts));
+      const camp = events.find((e) => e.kind === KIND_CAMPAIGN || e.kind === KIND_CAMPAIGN_LEGACY);
+      if (camp) events = events.concat(await client.fetch(filtersForCampaign(campaignId, camp.pubkey, filterOpts), fetchOpts));
     }
     // V81: decrypt payloads BEFORE applyRelayEvents — the merge stays
     // synchronous and never sees ciphertext. Legacy plaintext passes through
@@ -1099,10 +1202,94 @@ export async function syncCampaign(client, localCampaigns, campaignId, pubkey, o
       }
       events = decrypted;
     }
-    return { ...applyRelayEvents(local, events, { wantIds: [campaignId], ...opts }), decryptFailed };
+    const merged = applyRelayEvents(local, events, { wantIds: [campaignId], ...opts });
+    const maxCreatedAt = events.reduce((m, e) => (Number.isInteger(e?.created_at) ? Math.max(m, e.created_at) : m), 0);
+    if (maxCreatedAt > 0) {
+      const idx = merged.campaigns.findIndex((c) => c.id === campaignId);
+      if (idx >= 0) merged.campaigns[idx] = stampWatermark(merged.campaigns[idx], maxCreatedAt);
+    }
+    return { ...merged, decryptFailed };
   } catch {
     return { campaigns: local, applied: 0, rejected: [], seenIds: [], decryptFailed: 0 };
   }
+}
+
+// ---------------------------------------------------------------------------
+// V81 — debounced backup publish queue (module-level, per campaign).
+// The rendezvous publish is immediate; the nos.lol backup is coalesced:
+// many publishes inside one window become one flush. The timer is unref'd
+// so it never holds a Node test process open. A flush that finds a relay
+// unreachable re-queues the failed events instead of dropping them.
+// ---------------------------------------------------------------------------
+export const BACKUP_DEBOUNCE_MS = 30000;
+const backupQueues = new Map(); // campaignId -> { events: Map(logicalKey -> ev), client, timer }
+
+// V81 (coordinator merge fix): the queue key is the LOGICAL record, not the
+// event id. Encryption (Track B) re-encrypts with a fresh random IV on every
+// publish, so an identical re-publish signs a DIFFERENT event id — id-keyed
+// coalescing never coalesced. Tags survive encryption, so the key is built
+// from them: campaign doc by its `d` tag, kind 78 records by author +
+// `cabal-post` + post/assist (an assist carries an `e` tag in the publish
+// path; a record with no usable tag falls back to its event id — chattier,
+// never wrong). Latest event per logical record wins: the rendezvous relay
+// holds full history; the backup is a copy, and the newer record supersedes.
+function backupQueueKey(ev) {
+  const tagVal = (name) => ev.tags?.find((t) => t[0] === name)?.[1];
+  if (ev.kind === KIND_CAMPAIGN || ev.kind === KIND_CAMPAIGN_LEGACY) {
+    const d = tagVal("d");
+    return d ? `doc:${d}` : `ev:${ev.id}`;
+  }
+  const post = tagVal("cabal-post");
+  if (!post) return `ev:${ev.id}`;
+  const isAssist = ev.tags?.some((t) => t[0] === "e");
+  return `${isAssist ? "assist" : "post"}:${ev.pubkey}:${post}`;
+}
+
+function enqueueBackupPublishes(campaignId, events, backupClient) {
+  let q = backupQueues.get(campaignId);
+  if (!q) { q = { events: new Map(), client: null, timer: null }; backupQueues.set(campaignId, q); }
+  if (backupClient) q.client = backupClient;
+  for (const ev of events ?? []) if (ev?.id) q.events.set(backupQueueKey(ev), ev);
+  if (q.timer) clearTimeout(q.timer);
+  q.timer = setTimeout(() => {
+    const c = backupQueues.get(campaignId)?.client;
+    if (c) void flushBackupPublishes(c);
+  }, BACKUP_DEBOUNCE_MS);
+  q.timer.unref?.();
+  return q.events.size;
+}
+
+/** Queued backup events across all campaigns (test hook + Sync-panel status). */
+export function pendingBackupCount() {
+  let n = 0;
+  for (const q of backupQueues.values()) n += q.events.size;
+  return n;
+}
+
+/**
+ * Flush every queued backup event through `backupClient` (the nos.lol
+ * client). Called from the explicit Sync action (coordinator wires the call
+ * site) and by the debounce timer. Returns { flushed, results }.
+ * Events no relay accepted are re-queued, not dropped. With no client,
+ * returns { flushed: 0 } and keeps the queue.
+ */
+export async function flushBackupPublishes(backupClient, { auth } = {}) {
+  if (!backupClient) return { flushed: 0, results: [] };
+  const results = [];
+  let flushed = 0;
+  for (const [campaignId, q] of [...backupQueues.entries()]) {
+    if (q.timer) { clearTimeout(q.timer); q.timer = null; }
+    const evs = [...q.events.values()];
+    q.events.clear();
+    for (const ev of evs) {
+      const relays = await backupClient.publish(ev, auth ? { auth } : {});
+      results.push({ campaignId, id: ev.id, relays });
+      if (Object.values(relays ?? {}).some((r) => r?.ok)) flushed++;
+      else q.events.set(backupQueueKey(ev), ev); // unreachable — keep for the next flush
+    }
+    if (!q.events.size) backupQueues.delete(campaignId);
+  }
+  return { flushed, results };
 }
 
 /**
@@ -1145,9 +1332,30 @@ export async function publishCampaign(client, campaign, opts = {}) {
   }
   const results = [];
   // V79: publish authenticates as the ring (NIP-42 AUTH) with the shared
-  // campaign key — the same key that signs the events.
-  const publishOpts = { auth: key };
+  // campaign key — the same key that signs the events. V81: opts.memberSigner
+  // (member-key signer function, wired by the coordinator) wins when
+  // supplied; without it the campaign-key auth above is exactly as before.
+  // Events themselves are still signed with the campaign key — Track B
+  // owns the encryption of event contents; this seam is AUTH only.
+  const publishOpts = { auth: opts.memberSigner ?? key };
   for (const ev of out) results.push({ id: ev.id, kind: ev.kind, relays: await client.publish(ev, publishOpts) });
+  // V81 — backup publish to nos.lol (opts.backupClient, default 'debounced'):
+  // the immediate publish above goes to the rendezvous relay(s) ONLY —
+  // never a fan-out to N relays per event. The backup is debounced into a
+  // per-campaign queue (coalesced by event id, 30s window) and flushed by
+  // flushBackupPublishes(), called from the explicit Sync action; 'now'
+  // bypasses the queue (explicit sync), 'never' skips the backup.
+  // Additive: results.backup = { mode, queued|sent }.
+  const backupMode = opts.backup ?? "debounced";
+  if (backupMode === "now" && opts.backupClient) {
+    const backupResults = [];
+    for (const ev of out) backupResults.push({ id: ev.id, relays: await opts.backupClient.publish(ev, publishOpts) });
+    results.backup = { mode: "now", sent: out.length, results: backupResults };
+  } else if (backupMode === "debounced") {
+    results.backup = { mode: "debounced", queued: enqueueBackupPublishes(campaign.id, out, opts.backupClient ?? null) };
+  } else {
+    results.backup = { mode: "never", queued: 0 };
+  }
   // V76: stamp the local campaign with the relay-accepted campaign event so
   // the membership line stops saying "not published yet" and the share link
   // upgrades to the short naddr link. Stamped ONLY when at least one relay
@@ -1237,7 +1445,12 @@ export function hasNewCoveredContent(latest, published, handle) {
 // mount(rootEl, ctx) — the sync panel (relay status, relay list, publish
 // state, membership state, one-line privacy statement).
 // NO key UI, NO onboarding. Coordinator wires it into app.js/index.html.
-// ctx: { storage?, client?, campaign?, getCampaigns?, me?, onMerged?, WebSocketImpl? }
+// ctx: { storage?, client?, campaign?, getCampaigns?, me?, onMerged?, WebSocketImpl?,
+//        memberSigner?, backupClient?, backupAuth?, adoptionNotice?, onRelaysChanged? }
+// V81: memberSigner = (relayUrl, challenge) => signed kind 22242 event from
+// the member key (coordinator wires it); backupClient = nos.lol client for
+// the debounced backup; backupAuth = its AUTH credential (else memberSigner);
+// adoptionNotice = one-shot "Added wss://… from this invite…" line from join.
 // ---------------------------------------------------------------------------
 export function mount(rootEl, ctx = {}) {
   const doc = rootEl.ownerDocument;
@@ -1249,14 +1462,33 @@ export function mount(rootEl, ctx = {}) {
     for (const k of kids) n.append(k);
     return n;
   };
+  // V81 — ONE persistent relay client per mount: created once, reused across
+  // Fetch/Publish clicks, closed on destroy — never a fresh client per
+  // click (one WebSocket upgrade per mount, not per op; see the request
+  // budget in tasks/v81-relay-adoption.md). Invalidated only when the
+  // relay list or the auth credential changes. No periodic timer, keep-alive
+  // ping, or liveness probe anywhere in this module — grep confirms it.
+  // ctx.memberSigner (member-key AUTH signer, wired by the coordinator)
+  // wins over the campaign key when supplied; ctx.backupClient is the
+  // nos.lol client for the debounced backup (flush on explicit Sync).
+  let persistentClient = null;
+  let persistentClientKey = null;
+  let ownedClient = null;
   const clientFor = () => {
+    if (ctx.client) return ctx.client;
     const { relays } = loadRelays(ctx.storage);
     // V79: the panel's client authenticates as the ring when the active
     // campaign holds its shared key (NIP-42 AUTH; the key is never shown).
     // Per-op auth in syncCampaign/publishCampaign covers clients the
     // coordinator injects via ctx.client, so this is belt-and-braces.
     const writable = activeCampaigns().find(hasCampaignKey);
-    return ctx.client ?? createRelayClient({ relays, auth: writable?.key ?? null, WebSocketImpl: ctx.WebSocketImpl, onStatus: (s) => { statusMap = s; render(); } });
+    const key = `${relays.join(",")}|${ctx.memberSigner ? "member" : (writable?.key ?? "")}`;
+    if (persistentClient && persistentClientKey === key) return persistentClient;
+    if (ownedClient) { try { ownedClient.close(); } catch { /* ignore */ } }
+    persistentClient = createRelayClient({ relays, auth: ctx.memberSigner ?? writable?.key ?? null, WebSocketImpl: ctx.WebSocketImpl, onStatus: (s) => { statusMap = s; render(); } });
+    ownedClient = persistentClient;
+    persistentClientKey = key;
+    return persistentClient;
   };
   const activeCampaigns = () => {
     // V79b — NEVER read a mount-time snapshot. Every call re-reads fresh.
@@ -1330,7 +1562,9 @@ export function mount(rootEl, ctx = {}) {
         // the mount-time list — a post added after mount must survive the
         // fetch+merge instead of being overwritten by a stale base.
         let list = activeCampaigns(); let n = 0;
-        for (const c of list) { const r = await syncCampaign(client, list, c.id); list = r.campaigns; n += r.applied; }
+        for (const c of list) { const r = await syncCampaign(client, list, c.id, undefined, ctx.memberSigner ? { memberSigner: ctx.memberSigner } : {}); list = r.campaigns; n += r.applied; }
+        // V81: explicit Sync also flushes the debounced nos.lol backup.
+        if (ctx.backupClient) await flushBackupPublishes(ctx.backupClient, ctx.backupAuth ? { auth: ctx.backupAuth } : (ctx.memberSigner ? { auth: ctx.memberSigner } : {}));
         ctx.onMerged?.(list);
         message = `Synced. ${n} update${n === 1 ? "" : "s"} merged. Your local ring is never overwritten by older data.`;
       } catch { message = "Couldn't reach the relays. Your ring still works from this browser."; }
@@ -1359,7 +1593,7 @@ export function mount(rootEl, ctx = {}) {
           // pass is kept even if a later re-publish pass finds no relay.
           for (let pass = 0; pass < 3; pass++) {
             const snap = freshCampaign(publishedSnap.id) ?? publishedSnap;
-            const res = await publishCampaign(clientFor(), snap, { handle });
+            const res = await publishCampaign(clientFor(), snap, { handle, memberSigner: ctx.memberSigner, backupClient: ctx.backupClient });
             for (const r of res) {
               for (const x of Object.values(r.relays)) { total++; if (x.ok) ok++; }
             }
@@ -1398,9 +1632,14 @@ export function mount(rootEl, ctx = {}) {
     const nudge = syncNudgeFor(ctx.campaign ?? activeCampaigns()[0], loadRelays(ctx.storage));
     const panel = el("div", { class: "nostr-panel" }, el("h2", {}, "Sync (Nostr)"), el("p", { class: "privacy" }, PRIVACY_LINE));
     if (nudge) panel.append(el("p", { class: "sync-nudge", role: "status" }, nudge.text));
+    // V81: one-shot adoption notice, threaded by the coordinator from the
+    // #c= join handler via ctx.adoptionNotice ("Added wss://… from this
+    // invite — remove it anytime in Relays."). Shown for this mount's
+    // lifetime; a fresh mount without it shows nothing.
+    if (ctx.adoptionNotice) panel.append(el("p", { class: "sync-notice", role: "status" }, ctx.adoptionNotice));
     panel.append(relaySection(), membershipSection(), actionSection());
     rootEl.replaceChildren(panel);
   }
   render();
-  return { render, destroy() { rootEl.replaceChildren(); } };
+  return { render, destroy() { if (ownedClient) { try { ownedClient.close(); } catch { /* ignore */ } ownedClient = null; persistentClient = null; } rootEl.replaceChildren(); } };
 }

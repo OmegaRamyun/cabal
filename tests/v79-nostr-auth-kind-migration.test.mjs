@@ -90,7 +90,9 @@ test("filtersForCampaign queries kinds [30378, 30078, 78], not [30078, 1]", () =
   const withKey = N.filtersForCampaign("cmp_v79test01", kp.pubkey);
   assert.deepEqual(withKey, [
     { kinds: [30378, 30078], "#d": ["cabal:cmp_v79test01"], authors: [kp.pubkey] },
-    { kinds: [78], authors: [kp.pubkey], "#a": [`30378:${kp.pubkey}:cabal:cmp_v79test01`] },
+    // V81 (Track C decision): the posts filter carries NO `authors` — member-signed
+    // posts are authored by member keys, not the campaign key; the `#a` tag scopes it.
+    { kinds: [78], "#a": [`30378:${kp.pubkey}:cabal:cmp_v79test01`] },
   ]);
   assert.equal(JSON.stringify(withKey).includes('"kinds":[1]'), false);
   // Without a pubkey the campaign event is found first; still no kind 1.
