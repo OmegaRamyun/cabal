@@ -60,7 +60,7 @@ function lookupUsage(usageMap, id) {
 
 /**
  * countFormatUsage(events) -> Map<formatId, { rings: Set<pubkey>, assists: number }>
- *  - Campaign events (kind 30078): read formatId from content JSON when present,
+ *  - Campaign events (kind 30378; legacy kind 30078 before V81): read formatId from content JSON when present,
  *    else from ["t", "cabal:format:<id>"]. Dedupe rings by pubkey (not event id).
  *    Malformed non-empty content is ignored.
  *  - App-record events (kind 78; legacy kind 1 before V79): read tag only.

@@ -15,16 +15,36 @@ import {
   getPublicKey, generateSecretKey, isValidSecretKey, sign, verify, sha256,
   bytesToHex, hexToBytes,
 } from "./nostr-schnorr.mjs";
+import { memberPubkeys } from "./membership.mjs";
 
-export const KIND_CAMPAIGN = 30078;
+// V81 — Dedicated campaign kind 30378 (was 30078, NIP-78 application-specific
+// data). NIP-78 (amended 2026-09-03, PR #2458) says 30078 is "not meant to
+// be used as a generic interchange format for data that should be public or
+// exchanged between different applications" and that apps needing
+// interoperability "should use dedicated kinds instead" — and relays SHOULD
+// require NIP-42 AUTH before serving 78/30078, and only to the authenticated
+// owner. Cabal's campaign doc is exactly that shape: one addressable doc
+// per ring (d = cabal:<id>), carrying the campaign JSON + memberPubkeys,
+// signed by the campaign (group/admission) key. 30378 is in the addressable
+// range 30000–39999 (newest per author+kind+d-tag, naddr-addressable) and
+// was verified unassigned 2026-11-26 against the NIP-51/NIP-78 kind lists
+// and the public kind registries (addressable list runs 30315 -> 30382 with
+// no 30378; an exact "30378" search returns no Nostr use). Fallback if a
+// collision is ever found: 31378. Publish ONLY 30378; decode 30078 too.
+export const KIND_CAMPAIGN = 30378;
+// V81 — legacy kind 30078 campaign doc. DECODE ONLY, never construct: rings
+// published before this round wrote their doc as kind 30078, and stranding
+// them would lose history. No code path may build a kind 30078 event.
+export const KIND_CAMPAIGN_LEGACY = 30078;
 // V79 — NIP-78 app-record kind for Cabal posts/assists (was kind 1, the
 // social-note kind, which carried JSON blobs off-label). NIP-78 (amended
 // 2026-09-03, PR #2458): kind 78 is the normal event "for when the app needs
 // to store and query multiple events of the same type. Apps should use some
 // unique tag (even a `d` tag) for grouping these events together." The
-// campaign doc stays kind 30078. Relays SHOULD require NIP-42 AUTH before
-// accepting/serving kinds 78 and 30078, and SHOULD only serve them to the
-// authenticated owner — the campaign keypair, which every ring member holds.
+// campaign doc is now kind 30378 (legacy 30078). Relays SHOULD require
+// NIP-42 AUTH before accepting/serving kinds 78 and 30078, and SHOULD only
+// serve them to the authenticated owner — the campaign keypair, which every
+// ring member holds.
 export const KIND_APP_RECORD = 78;
 // V79 — legacy kind 1 (social note). DECODE ONLY, never construct: rings
 // published before this round wrote posts/assists as kind 1, and stranding
@@ -197,7 +217,7 @@ export function campaignPubkey(campaign) {
 // V76 — publish truth: stamping local nostr.createdAt at publish time
 // ---------------------------------------------------------------------------
 /**
- * Stamp a campaign with the relay-accepted publish of its kind-30078 event.
+ * Stamp a campaign with the relay-accepted publish of its kind-30378 event.
  * Pure: returns a clone, never mutates `campaign`. The stamp is the single
  * source of "published" truth the UI reads: the membership line
  * ("last synced …" vs "not published yet") and the share-link upgrade
@@ -370,9 +390,12 @@ const withFormatTags = (tags, campaign) => {
 };
 
 /**
- * Campaign event: kind 30078, d = cabal:<id>. Content = campaign v2 JSON
- * (including `createdBy`, `removedMembers`, and `formatIds` when present)
- * WITHOUT `key` or `nostr`. Signed with the campaign key.
+ * Campaign event: kind 30378 (V81; legacy kind 30078 decodes but is never
+ * published), d = cabal:<id>. Content = campaign v2 JSON (including
+ * `createdBy`, `removedMembers`, `formatIds`, and `memberPubkeys` — the
+ * membership doc — when present) WITHOUT `key` or `nostr`. Signed with
+ * the campaign key. `stripLocal` strips only `nostr`/`key`, so
+ * `memberPubkeys` rides through into the published doc.
  */
 export function campaignEvent(campaign, { createdAt } = {}) {
   const c = stripLocal(campaign);
@@ -389,7 +412,7 @@ export function campaignEvent(campaign, { createdAt } = {}) {
 }
 
 /**
- * Removal event: kind 30078 republish of the campaign with updated `members`
+ * Removal event: kind 30378 republish of the campaign with updated `members`
  * and `removedMembers`, WITHOUT `key`, and guaranteed strictly newer
  * `created_at` than the previous campaign event when `createdAt` is omitted.
  */
@@ -400,7 +423,7 @@ export function removalEvent(campaign, { createdAt } = {}) {
 }
 
 /**
- * V58 adoption event: kind 30078 republish of the campaign with updated
+ * V58 adoption event: kind 30378 republish of the campaign with updated
  * `formatIds` and one ["t", "cabal:format:<id>"] tag per running format,
  * WITHOUT `key`, and guaranteed strictly newer `created_at` than the previous
  * campaign event when `createdAt` is omitted. Uses the shared campaign keypair.
@@ -451,7 +474,10 @@ const parseJson = (s) => { try { const v = JSON.parse(s); return v && typeof v =
 /** Signed event -> { type, campaignId, campaignPubkey, postId?, data } | null. */
 export function decodeEvent(ev) {
   if (!ev || !Array.isArray(ev.tags)) return null;
-  if (ev.kind === KIND_CAMPAIGN) {
+  // V81: campaign doc is kind 30378; legacy kind 30078 docs still decode
+  // (back-compat read for rings published before this round). Publish ONLY
+  // 30378 — see campaignEvent. A legacy doc merges exactly like a new one.
+  if (ev.kind === KIND_CAMPAIGN || ev.kind === KIND_CAMPAIGN_LEGACY) {
     const d = tagVal(ev, "d");
     if (!d || !d.startsWith("cabal:")) return null;
     const data = parseJson(ev.content);
@@ -460,11 +486,12 @@ export function decodeEvent(ev) {
   // V79: kind 78 post/assist events AND legacy kind 1 post/assist events
   // (back-compat read for rings published before this round). Publish ONLY
   // kind 78 — see postEvent/encryptionEvent. A legacy event merges exactly
-  // like a new one; the campaign doc (kind 30078) also carries the posts,
-  // so nothing is lost even though filtersForCampaign only queries kind 78.
+  // like a new one; the campaign doc (kind 30378, legacy 30078) also carries
+  // the posts, so nothing is lost even though filtersForCampaign only
+  // queries kind 78. V81: the `a` tag may address either campaign kind.
   if (ev.kind === KIND_APP_RECORD || ev.kind === KIND_LEGACY_NOTE) {
     const a = tagVal(ev, "a");
-    const m = /^30078:([0-9a-f]{64}):cabal:(.+)$/.exec(a ?? "");
+    const m = /^(?:30378|30078):([0-9a-f]{64}):cabal:(.+)$/.exec(a ?? "");
     const postId = tagVal(ev, "cabal-post");
     const data = parseJson(ev.content);
     if (!m || !data || !postId) return null;
@@ -545,7 +572,11 @@ function pruneRemovedFutureWrites(c) {
 
 /**
  * applyRelayEvents(localCampaigns, events, opts?) -> { campaigns, applied, rejected, seenIds }
- *  - All events for a campaign must be signed with the campaign's keypair.
+ *  - V81: post/assist events must be signed by a member pubkey listed on
+ *    the campaign's membership doc (`memberPubkeys`); a campaign with NO
+ *    memberPubkeys (pre-V81 ring) still accepts campaign-key-signed events
+ *    exactly as before. Campaign events must still be signed by the
+ *    campaign's keypair (sameAuthority, unchanged).
  *  - Idempotent and order-independent. Dedupes by event id.
  *  - Campaign event replaces metadata (including `members`, `createdBy`,
  *    `removedMembers`) only when `created_at` is newer.
@@ -599,6 +630,11 @@ export function applyRelayEvents(localCampaigns, events, opts = {}) {
       delete c.formatId;
       if (typeof raw.createdBy === "string" && raw.createdBy.trim()) c.createdBy = str(raw.createdBy, 80).trim();
       if ("removedMembers" in raw) c.removedMembers = cleanRemovedMembers(raw.removedMembers);
+      // V81: adopt the membership doc — memberPubkeys() validates 64-hex,
+      // dedupes, and caps at 50 (src/membership.mjs). Only when the field
+      // is present: an older doc without it leaves the local list untouched,
+      // so a legacy ring never gains or loses members by omission.
+      if ("memberPubkeys" in raw) c.memberPubkeys = memberPubkeys(raw);
       if (typeof raw.createdAt === "string" && !c.createdAt) c.createdAt = raw.createdAt;
       if (localKey !== undefined) c.key = localKey; else delete c.key;
       c.nostr = { pubkey: ev.pubkey, eventId: ev.id, createdAt: ev.created_at };
@@ -633,8 +669,18 @@ export function applyRelayEvents(localCampaigns, events, opts = {}) {
 
     const c = byId.get(d.campaignId);
     if (!c) { rejected.push({ id: ev.id, reason: "orphan" }); continue; }
-    // Shared campaign key: every event must be signed by the campaign's pubkey.
-    if (ev.pubkey !== d.campaignPubkey || !sameAuthority(c, ev.pubkey)) {
+    // V81: per-member signing. When the campaign carries a membership doc,
+    // a post/assist is accepted only from a listed member pubkey — and the
+    // `a` tag must still address this campaign's key (sameAuthority).
+    // LEGACY FALLBACK: a campaign with NO memberPubkeys (pre-V81 ring)
+    // accepts events signed by the campaign key exactly as before, so old
+    // rings keep working. Revocation is forward-looking: a removed
+    // pubkey's past writes stay, its future writes are rejected here.
+    const members = memberPubkeys(c);
+    const memberWrite = members.length > 0
+      ? members.includes(ev.pubkey) && sameAuthority(c, d.campaignPubkey)
+      : ev.pubkey === d.campaignPubkey && sameAuthority(c, ev.pubkey);
+    if (!memberWrite) {
       rejected.push({ id: ev.id, reason: "wrong-author" });
       continue;
     }
@@ -688,13 +734,21 @@ export function loadSnapshot(localCampaigns, snapshot) {
 
 /** Relay filters to fetch a campaign. Without the campaign pubkey we find the campaign event first. */
 export function filtersForCampaign(campaignId, pubkey) {
-  const f = [{ kinds: [KIND_CAMPAIGN], "#d": [`cabal:${campaignId}`] }];
+  // V81: the campaign-doc filter queries BOTH kinds — a legacy ring's doc
+  // is kind 30078, and querying only 30378 would make legacy rings
+  // unfetchable. (The V79 precedent — legacy kind 1 posts NOT queried
+  // because the campaign doc carries the posts — does not apply here; the
+  // doc itself moved.) No since/limit opts: Track C owns those.
+  const f = [{ kinds: [KIND_CAMPAIGN, KIND_CAMPAIGN_LEGACY], "#d": [`cabal:${campaignId}`] }];
   if (pubkey) {
     f[0].authors = [pubkey];
-    // V79: kinds [30078, 78] — posts/assists moved from kind 1 to kind 78.
+    // V79: kinds [30378, 78] — posts/assists moved from kind 1 to kind 78.
     // Legacy kind 1 events are NOT queried (decodeEvent still accepts them
     // if they arrive another way); the campaign doc carries the posts, so
     // legacy rings are not stranded by the narrower filter.
+    // OPEN (V81, for Track C / coordinator): this posts filter still uses
+    // authors:[campaign pubkey], but member-signed posts are authored by
+    // member keys, not the campaign key — see tasks/v81-kind-membership.md.
     f.push({ kinds: [KIND_APP_RECORD], authors: [pubkey], "#a": [campaignAddress(pubkey, campaignId)] });
   }
   return f;
@@ -1076,7 +1130,7 @@ export async function publishCampaign(client, campaign, opts = {}) {
 }
 
 /**
- * Publish a creator removal as a kind 30078 campaign event republish (§17c).
+ * Publish a creator removal as a kind 30378 campaign event republish (§17c).
  * Uses the campaign's shared key, strips `key` from content, guarantees a
  * strictly newer `created_at` so every client adopts the updated `members`
  * and `removedMembers` without rotating the invite link.
@@ -1099,7 +1153,7 @@ export async function publishRemoval(client, campaign, opts = {}) {
 }
 
 /**
- * V58: Publish a template adoption (or template list update) as a kind 30078
+ * V58: Publish a template adoption (or template list update) as a kind 30378
  * campaign event republish signed with the shared campaign keypair.
  * Strips `key` from content, guarantees a strictly newer `created_at`, and
  * emits one ["t", "cabal:format:<id>"] tag per running format.
