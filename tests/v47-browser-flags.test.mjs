@@ -18,8 +18,9 @@ test("defaults are unique wss:// relays and exclude every known-dead relay", () 
   assert.ok(N.DEFAULT_RELAYS.length >= 1);
   assert.equal(new Set(N.DEFAULT_RELAYS).size, N.DEFAULT_RELAYS.length);
   for (const r of N.DEFAULT_RELAYS) { assert.match(r, /^wss:\/\//); assert.ok(!N.KNOWN_DEAD_RELAYS.includes(r), r); }
-  assert.deepEqual([...N.DEFAULT_RELAYS], ["wss://nos.lol"]);
+  assert.deepEqual([...N.DEFAULT_RELAYS], ["wss://cabal-relay.cadecollinson64.workers.dev"]);
   assert.ok(!N.DEFAULT_RELAYS.includes("wss://relay.damus.io"), "damus demoted V76");
+  assert.deepEqual([...N.BACKUP_RELAYS], ["wss://nos.lol"], "nos.lol is the encrypted backup in V81, not a default");
   assert.deepEqual([...N.DEMOTED_RELAYS], ["wss://relay.damus.io"]);
 });
 test("useDefaultRelays never configures a known-dead relay", () => {

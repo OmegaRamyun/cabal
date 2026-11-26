@@ -15,7 +15,7 @@ import {
   getPublicKey, generateSecretKey, isValidSecretKey, sign, verify, sha256,
   bytesToHex, hexToBytes,
 } from "./nostr-schnorr.mjs";
-import { memberPubkeys } from "./membership.mjs";
+import { memberPubkeys, ensureMemberInDoc } from "./membership.mjs";
 import { encryptPayload, maybeDecrypt, isEncrypted } from "./envelope.mjs";
 
 // V81 — Dedicated campaign kind 30378 (was 30078, NIP-78 application-specific
@@ -71,13 +71,23 @@ export const STORAGE_KEYS = Object.freeze({
 // fresh live check.) No replacement relay is named here: a Nov 24 probe from
 // this box failed every endpoint including known-good nos.lol, so the sandbox
 // cannot verify a second relay — verify one live before adding it.
+// V81: the default is now the Cabal rendezvous relay — Nosflare on
+// Cloudflare Workers, live-verified 2026-11-26 (handshake + NIP-42 AUTH
+// challenge answered and OK'd + publish/fetch round-trip + unauthenticated
+// publish/subscribe rejected). One rendezvous relay per ring, carried by the
+// invite link; "Use the suggested relays" lands fresh users on it. nos.lol
+// is no longer a default — it is the encrypted backup (BACKUP_RELAYS), fed
+// debounced from the explicit Sync action, never per event.
 export const DEFAULT_RELAYS = Object.freeze([
+  "wss://cabal-relay.cadecollinson64.workers.dev",
+]);
+export const BACKUP_RELAYS = Object.freeze([
   "wss://nos.lol",
 ]);
 export const DEMOTED_RELAYS = Object.freeze(["wss://relay.damus.io"]);
 export const KNOWN_DEAD_RELAYS = Object.freeze(["wss://relay.nostr.band"]);
 
-export const PRIVACY_LINE = "Anything on a public relay is public, and it can't be reliably deleted.";
+export const PRIVACY_LINE = "Ring contents are encrypted — a public relay sees only ciphertext, your ring's public key, timestamps, and tags. Anything published still can't be reliably deleted.";
 
 export const COPY = Object.freeze({
   privacy: PRIVACY_LINE,
@@ -912,6 +922,21 @@ function authKeyFor(localCampaigns, campaignId) {
   return hasCampaignKey(c) ? c.key : null;
 }
 
+// V81: session-scoped ephemeral AUTH key for read-only fetches. The
+// rendezvous relay requires AUTH to subscribe at all; a read-only ring has
+// no key, so without this its fetch fails with "auth-required". One keypair
+// per session (module-level, generated lazily), NEVER stored — it proves
+// nothing about membership, it just gives the relay a stable identity to
+// rate-limit. Only USED when a relay demands AUTH (see ensureAuthed).
+let ephemeralKeypair = null;
+function ephemeralAuth() {
+  if (!ephemeralKeypair) {
+    const secret = generateSecretKey();
+    ephemeralKeypair = { secret, pubkey: getPublicKey(secret) };
+  }
+  return ephemeralKeypair.secret;
+}
+
 // ---------------------------------------------------------------------------
 // Relay client (vanilla WebSocket; best-effort; a down relay never throws)
 // ---------------------------------------------------------------------------
@@ -1164,6 +1189,13 @@ export const lastSeenAt = (campaign) =>
  * credential when supplied; without it, falls back to the existing
  * campaign-key auth exactly as before. Never constructs a member-key
  * signer here — the seam is the contract (Track A owns membership.mjs).
+ * V81: read-only fetches AUTH with a session-scoped EPHEMERAL keypair
+ * (generated once, never stored, never a member). The rendezvous relay
+ * requires AUTH to subscribe at all, and a read-only ring has no key —
+ * without this, discovery/fetch of a ring you haven't joined would fail
+ * with "auth-required". The ephemeral key proves nothing about
+ * membership; it just gives the relay a stable identity to rate-limit.
+ * It is only USED when a relay demands AUTH (see ensureAuthed).
  */
 export async function syncCampaign(client, localCampaigns, campaignId, pubkey, opts = {}) {
   const local = localCampaigns ?? [];
@@ -1173,8 +1205,10 @@ export async function syncCampaign(client, localCampaigns, campaignId, pubkey, o
     // campaign key (NIP-42 AUTH, per-op `auth`); read-only rings fetch
     // unauthenticated, best effort. opts.auth overrides the local key.
     // V81: opts.memberSigner wins over both — member-key AUTH, same seam
-    // as createRelayClient's `auth` signer function.
-    const auth = opts.memberSigner ?? opts.auth ?? authKeyFor(local, campaignId);
+    // as createRelayClient's `auth` signer function. V81: when no credential
+    // exists at all (read-only ring), fall back to the session ephemeral
+    // key — the rendezvous relay requires AUTH to subscribe.
+    const auth = opts.memberSigner ?? opts.auth ?? authKeyFor(local, campaignId) ?? ephemeralAuth();
     const fetchOpts = auth ? { auth } : undefined;
     const watermark = lastSeenAt(local.find((c) => c.id === campaignId));
     const filterOpts = watermark > 0
@@ -1303,9 +1337,17 @@ async function encryptTemplate(template, key) {
 }
 
 /**
- * Sign and publish a campaign + posts/assists using the campaign's shared key.
- * If `opts.handle` is given, only posts/assists for that handle are published
- * alongside the campaign event; otherwise all posts/assists are published.
+ * Sign and publish a campaign + posts/assists. The campaign event is signed
+ * with the campaign (group/admission) key. Posts/assists are signed with
+ * the MEMBER key (`opts.memberKeypair`, { secret, pubkey }) whenever the
+ * ring carries a membership doc (`memberPubkeys` non-empty) — a
+ * campaign-key-signed post on such a ring is rejected by every client's
+ * merge (applyRelayEvents), so signing with the campaign key there would
+ * silently lose the post. Legacy rings (no memberPubkeys) still sign
+ * everything with the campaign key, exactly as before. When the ring has a
+ * membership doc and no memberKeypair is supplied, this throws — fail loud,
+ * never publish a post no client will accept. `opts.campaignEventOnly`
+ * publishes just the campaign event (join-time membership republish).
  * Throws when the campaign has no write key (e.g. read-only discovered ring).
  */
 export async function publishCampaign(client, campaign, opts = {}) {
@@ -1315,18 +1357,30 @@ export async function publishCampaign(client, campaign, opts = {}) {
   const { key, pubkey } = campaignKeypair(campaign);
   const handle = opts.handle ?? opts.me?.handle;
   const includeCampaign = opts.includeCampaignEvent !== false;
+  const members = memberPubkeys(campaign);
+  const memberKP = opts.memberKeypair ?? null;
+  if (members.length > 0 && !memberKP) {
+    throw new Error("Member key required to publish posts in this ring — open the invite link again to rejoin.");
+  }
+  // V81: posts/assists are member-signed on V81 rings (the membership doc
+  // lists the author pubkeys); the campaign doc stays campaign-key signed.
+  // On a legacy ring (no memberPubkeys) the campaign key signs everything,
+  // even if a memberKeypair happens to be supplied — a member-signed post
+  // on a legacy ring would be rejected by the legacy merge fallback.
+  const postKey = members.length > 0 ? memberKP.secret : key;
   const out = [];
   if (includeCampaign) out.push(await signEvent(await encryptTemplate(campaignEvent(campaign), key), key));
   for (const p of campaign.posts ?? []) {
+    if (opts.campaignEventOnly) break;
     let pev = p.nostr?.eventId;
     if (!handle || handleKey(p.author) === handleKey(handle)) {
-      const e = await signEvent(await encryptTemplate(postEvent(campaign, p, { campaignPubkey: pubkey }), key), key);
+      const e = await signEvent(await encryptTemplate(postEvent(campaign, p, { campaignPubkey: pubkey }), key), postKey);
       out.push(e);
       pev = e.id;
     }
     for (const a of p.assists ?? []) {
       if (!handle || handleKey(a.handle) === handleKey(handle)) {
-        out.push(await signEvent(await encryptTemplate(encryptionEvent(campaign, p, a, { campaignPubkey: pubkey, postEventId: pev }), key), key));
+        out.push(await signEvent(await encryptTemplate(encryptionEvent(campaign, p, a, { campaignPubkey: pubkey, postEventId: pev }), key), postKey));
       }
     }
   }
@@ -1334,10 +1388,11 @@ export async function publishCampaign(client, campaign, opts = {}) {
   // V79: publish authenticates as the ring (NIP-42 AUTH) with the shared
   // campaign key — the same key that signs the events. V81: opts.memberSigner
   // (member-key signer function, wired by the coordinator) wins when
-  // supplied; without it the campaign-key auth above is exactly as before.
-  // Events themselves are still signed with the campaign key — Track B
-  // owns the encryption of event contents; this seam is AUTH only.
-  const publishOpts = { auth: opts.memberSigner ?? key };
+  // supplied; else a memberKeypair-derived signer; else the campaign key.
+  // AUTH is the credential, not the event signature: the campaign event is
+  // still campaign-key signed, posts/assists member-signed (above).
+  const memberSigner = opts.memberSigner ?? (memberKP && members.length > 0 ? async (u, ch) => authEvent(u, ch, memberKP.secret) : null);
+  const publishOpts = { auth: memberSigner ?? key };
   for (const ev of out) results.push({ id: ev.id, kind: ev.kind, relays: await client.publish(ev, publishOpts) });
   // V81 — backup publish to nos.lol (opts.backupClient, default 'debounced'):
   // the immediate publish above goes to the rendezvous relay(s) ONLY —
@@ -1580,6 +1635,17 @@ export function mount(rootEl, ctx = {}) {
         // is stale once the composer saves a post/assist.
         for (const c0 of activeCampaigns()) {
           if (!hasCampaignKey(c0)) continue;
+          // V81: ensure this browser's member keypair is in the membership
+          // doc and persisted locally BEFORE any member-signed post goes
+          // out — a post from a pubkey the doc doesn't list is rejected by
+          // every client's merge. Persist via onMerged (the page re-renders
+          // with { sync: false }, so the panel itself is untouched); the
+          // pass loop below then reads the updated doc from the store.
+          // Without onMerged the doc upgrade is lost locally (the publish
+          // still succeeds — it falls back to legacy campaign-key signing
+          // and the next fetch-merge adopts the relay's doc).
+          const ensured0 = ensureMemberInDoc(c0, ctx.storage);
+          if (ensured0.added) ctx.onMerged?.([ensured0.campaign]);
           let publishedSnap = c0;
           let acceptedStamp = null;
           // A post/assist added while this publish awaits must not be
@@ -1593,7 +1659,7 @@ export function mount(rootEl, ctx = {}) {
           // pass is kept even if a later re-publish pass finds no relay.
           for (let pass = 0; pass < 3; pass++) {
             const snap = freshCampaign(publishedSnap.id) ?? publishedSnap;
-            const res = await publishCampaign(clientFor(), snap, { handle, memberSigner: ctx.memberSigner, backupClient: ctx.backupClient });
+            const res = await publishCampaign(clientFor(), snap, { handle, memberSigner: ctx.memberSigner, memberKeypair: ensured0.memberKeypair, backupClient: ctx.backupClient });
             for (const r of res) {
               for (const x of Object.values(r.relays)) { total++; if (x.ok) ok++; }
             }

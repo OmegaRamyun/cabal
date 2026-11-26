@@ -142,3 +142,18 @@ export function isMemberPubkey(campaign, pubkey) {
   if (!isPubkey(pubkey)) return false;
   return memberPubkeys(campaign).includes(pubkey);
 }
+
+/**
+ * V81 (coordinator): ensure this browser's member keypair is IN the
+ * membership doc. Returns { campaign, memberKeypair, added } — `campaign`
+ * is the input unchanged when the pubkey is already listed, else a clone
+ * with it added (via withMemberPubkey); `added` tells the caller whether
+ * the doc changed (persist it / republish the campaign event when true).
+ * The keypair itself is generated (and persisted under cabal.v2.memberKeys)
+ * by ensureMemberKeypair on first call. Pure except for the key storage.
+ */
+export function ensureMemberInDoc(campaign, storage) {
+  const memberKeypair = ensureMemberKeypair(storage, campaign?.id);
+  if (isMemberPubkey(campaign, memberKeypair.pubkey)) return { campaign, memberKeypair, added: false };
+  return { campaign: withMemberPubkey(campaign, memberKeypair.pubkey), memberKeypair, added: true };
+}

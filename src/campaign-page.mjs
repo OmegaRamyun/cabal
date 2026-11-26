@@ -789,7 +789,12 @@ export function mount(rootEl, ctx) {
     const baseUrl =
       typeof window !== 'undefined' ? window.location.href.split('#')[0] : '';
     const relayConfig = nostrModel.loadRelays();
-    const share = shareLinkFor(campaign, baseUrl, relayConfig.relays);
+    // V81: the share link carries the RENDEZVOUS relays first — the relay
+    // the ring actually lives on — then the configured list. A joiner on a
+    // different relay must find the ring from the link alone. Deduped:
+    // an adopted rendezvous relay is usually already in the configured list.
+    const rendezvous = nostrModel.getRendezvousRelays(campaign.id);
+    const share = shareLinkFor(campaign, baseUrl, [...new Set([...rendezvous, ...relayConfig.relays])]);
     const stack = memberStackSummary(campaign.members || [], 4);
     const showInvitePrompt = shouldShowInvitePrompt(campaign);
     const showTemplates = shouldShowTemplatesSection(campaign);

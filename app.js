@@ -19,6 +19,7 @@
 import { createStore } from './src/store.mjs';
 import { decodeCampaignLink, markContributed } from './src/campaign.mjs';
 import * as nostr from './src/nostr.mjs';
+import { ensureMemberInDoc, loadMemberKeypair } from './src/membership.mjs';
 import * as firstRun from './src/first-run.mjs';
 import * as inviteLanding from './src/invite-landing.mjs';
 import * as home from './src/home.mjs';
@@ -280,7 +281,16 @@ function hideDemoBanner() {
  * replacing the whole stored list, and re-renders only the campaign
  * page, so the panel keeps its "Synced. N updates merged." message.
  */
-function renderSyncPanel(campaign) {
+// V81: ONE backup client (nos.lol) for the session — created once, reused by
+// every sync panel mount; the debounced backup flushes through it. Never a
+// fresh client per render (one WebSocket upgrade per session, not per panel).
+let backupClientSingleton = null;
+function getBackupClient() {
+  if (!backupClientSingleton) backupClientSingleton = nostr.createRelayClient({ relays: [...nostr.BACKUP_RELAYS] });
+  return backupClientSingleton;
+}
+
+function renderSyncPanel(campaign, { notice } = {}) {
   const slot = document.querySelector('#campaign-extras');
   if (!slot) return;
   slot.textContent = '';
@@ -308,10 +318,18 @@ function renderSyncPanel(campaign) {
     const chip = summary.querySelector('.relay-status-chip');
     if (chip) chip.textContent = nudge.kind === 'setup' ? 'Sync not set up' : 'Not published yet';
   }
+  // V81: member-key NIP-42 signer for this ring, built from the browser's
+  // member keypair (cabal.v2.memberKeys). Read-only rings have none — the
+  // mount falls back to the campaign key, then to ephemeral AUTH.
+  const memberKeypair = loadMemberKeypair(globalThis.localStorage, campaign.id);
+  const memberSigner = memberKeypair ? (u, ch) => nostr.authEvent(u, ch, memberKeypair.secret) : undefined;
   nostr.mount(body, {
     campaign,
     getCampaigns: () => store.campaigns,
     me: store.me,
+    memberSigner,
+    backupClient: getBackupClient(),
+    adoptionNotice: notice,
     // V77 integration: relay add/remove/opt-in re-renders the campaign page
     // (sync:false keeps the panel) so the Sync chip stops saying "Local
     // only" the moment relays are configured.
@@ -399,7 +417,7 @@ function renderCampaign(view, id, opts = {}) {
       },
       // V60: ring-page templates section — formats + rings + usage for the
       // pickers, and adoption/removal callbacks that republish the ring's
-      // kind-30078 event so relays learn the new template list.
+      // kind-30378 event so relays learn the new template list.
       // Best-effort, same as the removal republish above.
       formats: await loadMergedFormats(),
       rings: store.campaigns,
@@ -429,7 +447,7 @@ function renderCampaign(view, id, opts = {}) {
         }
       },
     });
-    if (opts.sync !== false) renderSyncPanel(campaign);
+    if (opts.sync !== false) renderSyncPanel(campaign, { notice: opts.notice });
     // Kindled hooks for the inline composers: one textarea per
     // unassisted X/Bluesky post slot. Each watches its own post's text
     // with a per-post draft id, so a kindle lands on the right post.
@@ -659,7 +677,7 @@ async function renderFormat(view, formatId) {
       navigate: (c) => navigate('campaign', { campaignId: c.id }),
       startHref: `#/rings/${encodeURIComponent(format.id)}`,
       // V60: wire the adopt picker to the live store, and republish the
-      // ring's kind-30078 event so relays learn the new template.
+      // ring's kind-30378 event so relays learn the new template.
       // Best-effort: a failed republish never undoes the local adoption;
       // the sync panel can retry it.
       store,
@@ -881,12 +899,18 @@ async function route() {
     // panel's opt-in list is not auto-configured).
     const frag = nostr.parseCampaignLinkFragment(parsed.hash);
     if (frag) {
+      // V81: fetch from the UNION of the user's configured relays and the
+      // link's relays (V80 folded in) — the configured list must not
+      // overrule the link, or a joiner on a different relay finds nothing.
+      // AUTH with the campaign key from the link when present: the
+      // rendezvous relay requires AUTH to subscribe at all.
       const configured = nostr.loadRelays(globalThis.localStorage).relays;
-      const relays = configured.length
-        ? configured
-        : (frag.relays.length ? frag.relays : [...nostr.DEFAULT_RELAYS]);
+      const relays = nostr.unionRelays(
+        configured,
+        frag.relays.length ? frag.relays : [...nostr.DEFAULT_RELAYS],
+      );
       const client = nostr.createRelayClient({ relays });
-      const merged = await nostr.syncCampaign(client, store.campaigns, frag.campaignId, frag.pubkey);
+      const merged = await nostr.syncCampaign(client, store.campaigns, frag.campaignId, frag.pubkey, frag.key ? { auth: frag.key } : {});
       let campaign = merged.campaigns.find((c) => c.id === frag.campaignId);
       if (!campaign) {
         view.innerHTML = '<p class="form-error">Couldn\'t reach the relays to open this ring. Check your connection and try again — or ask a member for the full campaign link (it works offline).</p>';
@@ -896,9 +920,41 @@ async function route() {
         return;
       }
       if (frag.key) campaign = { ...campaign, key: frag.key };
+      // V81: member key on join (writable joins only). Ordering matters:
+      // generate the member keypair, add the pubkey to the membership doc,
+      // republish the doc (campaign event only, campaign-key signed)
+      // BEFORE the first post — a post whose author pubkey isn't in the
+      // doc is rejected by every client's merge. A failed republish is
+      // not fatal: the local doc still carries the pubkey and the next
+      // Publish retries it (the Sync panel re-ensures before publishing).
+      let notice = null;
+      if (frag.key) {
+        const ensured = ensureMemberInDoc(campaign, globalThis.localStorage);
+        campaign = ensured.campaign;
+        if (ensured.added) {
+          try {
+            const res = await nostr.publishCampaign(client, campaign, { campaignEventOnly: true, memberKeypair: ensured.memberKeypair, backup: "never" });
+            if (res.campaign) campaign = res.campaign;
+          } catch (e) { console.warn("Cabal: membership republish failed, will retry on next Publish:", e); }
+        }
+      }
+      // V81: adopt-on-success ONLY — relays that actually answered the
+      // fetch ("connected" in client.status()). A dead relay is never
+      // adopted; the adoption is visible in the Relays panel and reversible
+      // with the existing Remove button.
+      const answered = Object.entries(client.status())
+        .filter(([, s]) => s === "connected")
+        .map(([u]) => u);
+      const { added } = nostr.adoptLinkRelays(globalThis.localStorage, frag.relays, answered);
+      if (added.length) {
+        nostr.setRendezvousRelays(globalThis.localStorage, frag.campaignId, added);
+        notice = added.length === 1
+          ? `Added ${added[0]} from this invite — remove it anytime in Relays.`
+          : `Added ${added.join(", ")} from this invite — remove it anytime in Relays.`;
+      }
       store.saveCampaigns(merged.campaigns.map((c) => (c.id === campaign.id ? campaign : c)));
       window.history.replaceState(null, '', `#/campaign/${encodeURIComponent(campaign.id)}`);
-      await renderCampaign(view, campaign.id);
+      await renderCampaign(view, campaign.id, { notice });
       return;
     }
     const { campaign, error } = decodeCampaignLink(parsed.hash);
