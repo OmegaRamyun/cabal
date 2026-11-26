@@ -15,6 +15,7 @@ import {
   getPublicKey, generateSecretKey, isValidSecretKey, sign, verify, sha256,
   bytesToHex, hexToBytes,
 } from "./nostr-schnorr.mjs";
+import { encryptPayload, maybeDecrypt, isEncrypted } from "./envelope.mjs";
 
 export const KIND_CAMPAIGN = 30078;
 // V79 — NIP-78 app-record kind for Cabal posts/assists (was kind 1, the
@@ -1006,8 +1007,12 @@ export function relayStatus(configured, relays, statusMap) {
 }
 
 /**
- * One sync pass for one campaign: fetch -> merge. Returns the new campaigns
- * list; on any relay trouble it returns local state untouched (best-effort).
+ * One sync pass for one campaign: fetch -> decrypt -> merge. Returns the new
+ * campaigns list; on any relay trouble it returns local state untouched
+ * (best-effort). The result is the applyRelayEvents result PLUS an additive
+ * `decryptFailed: n` — the count of fetched events that were encrypted but
+ * could not be decrypted (dropped before merge; a wrong/rotated key shows
+ * up here, not as a merge error).
  */
 export async function syncCampaign(client, localCampaigns, campaignId, pubkey, opts = {}) {
   const local = localCampaigns ?? [];
@@ -1023,10 +1028,37 @@ export async function syncCampaign(client, localCampaigns, campaignId, pubkey, o
       const camp = events.find((e) => e.kind === KIND_CAMPAIGN);
       if (camp) events = events.concat(await client.fetch(filtersForCampaign(campaignId, camp.pubkey), fetchOpts));
     }
-    return applyRelayEvents(local, events, { wantIds: [campaignId], ...opts });
+    // V81: decrypt payloads BEFORE applyRelayEvents — the merge stays
+    // synchronous and never sees ciphertext. Legacy plaintext passes through
+    // unchanged. Encrypted-but-undecryptable events are dropped and counted.
+    // Without the campaign key (read-only ring) nothing is attempted; the
+    // encrypted events then fail decode as "undecodable", as before.
+    const key = authKeyFor(local, campaignId);
+    let decryptFailed = 0;
+    if (key) {
+      const decrypted = [];
+      for (const ev of events) {
+        if (!isEncrypted(ev?.content)) { decrypted.push(ev); continue; }
+        const plain = await maybeDecrypt(ev.content, key);
+        if (plain === null) { decryptFailed++; continue; }
+        decrypted.push({ ...ev, content: plain });
+      }
+      events = decrypted;
+    }
+    return { ...applyRelayEvents(local, events, { wantIds: [campaignId], ...opts }), decryptFailed };
   } catch {
-    return { campaigns: local, applied: 0, rejected: [], seenIds: [] };
+    return { campaigns: local, applied: 0, rejected: [], seenIds: [], decryptFailed: 0 };
   }
+}
+
+/**
+ * V81: encrypt an event template's content with the campaign key BEFORE
+ * signing — the signature covers the ciphertext, and the relay sees only
+ * ciphertext + pubkey + timestamp + kind + plaintext tags. Tags stay
+ * plaintext (relays filter on them).
+ */
+async function encryptTemplate(template, key) {
+  return { ...template, content: await encryptPayload(template.content, key) };
 }
 
 /**
@@ -1043,17 +1075,17 @@ export async function publishCampaign(client, campaign, opts = {}) {
   const handle = opts.handle ?? opts.me?.handle;
   const includeCampaign = opts.includeCampaignEvent !== false;
   const out = [];
-  if (includeCampaign) out.push(await signEvent(campaignEvent(campaign), key));
+  if (includeCampaign) out.push(await signEvent(await encryptTemplate(campaignEvent(campaign), key), key));
   for (const p of campaign.posts ?? []) {
     let pev = p.nostr?.eventId;
     if (!handle || handleKey(p.author) === handleKey(handle)) {
-      const e = await signEvent(postEvent(campaign, p, { campaignPubkey: pubkey }), key);
+      const e = await signEvent(await encryptTemplate(postEvent(campaign, p, { campaignPubkey: pubkey }), key), key);
       out.push(e);
       pev = e.id;
     }
     for (const a of p.assists ?? []) {
       if (!handle || handleKey(a.handle) === handleKey(handle)) {
-        out.push(await signEvent(encryptionEvent(campaign, p, a, { campaignPubkey: pubkey, postEventId: pev }), key));
+        out.push(await signEvent(await encryptTemplate(encryptionEvent(campaign, p, a, { campaignPubkey: pubkey, postEventId: pev }), key), key));
       }
     }
   }
@@ -1089,7 +1121,7 @@ export async function publishRemoval(client, campaign, opts = {}) {
     throw new Error("Only the campaign creator can publish a removal.");
   }
   const { key } = campaignKeypair(campaign);
-  const ev = await signEvent(removalEvent(campaign, { createdAt: opts.createdAt }), key);
+  const ev = await signEvent(await encryptTemplate(removalEvent(campaign, { createdAt: opts.createdAt }), key), key);
   const relays = await client.publish(ev, { auth: key });
   // V76: stamp the local campaign when a relay accepted the removal republish,
   // so the membership line and the next removal's strictly-newer created_at
@@ -1109,7 +1141,7 @@ export async function publishAdoption(client, campaign, opts = {}) {
     throw new Error("Read-only ring — invite link key is required to publish a template update.");
   }
   const { key } = campaignKeypair(campaign);
-  const ev = await signEvent(adoptionEvent(campaign, { createdAt: opts.createdAt }), key);
+  const ev = await signEvent(await encryptTemplate(adoptionEvent(campaign, { createdAt: opts.createdAt }), key), key);
   const relays = await client.publish(ev, { auth: key });
   // V76: same stamping rule as publishRemoval — stamp only on relay acceptance.
   const accepted = Object.values(relays ?? {}).some((r) => r?.ok);

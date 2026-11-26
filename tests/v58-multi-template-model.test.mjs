@@ -9,6 +9,7 @@ import {
   ringsRunningFormat,
 } from "../src/campaign-formats.mjs";
 import { createCampaign, normalizeCampaign, validateCampaign } from "../src/campaign.mjs";
+import * as E from "../src/envelope.mjs";
 import { buildGraph } from "../src/graph.mjs";
 import { countFormatUsage, usageLabel } from "../src/popularity.mjs";
 import * as N from "../src/nostr.mjs";
@@ -352,8 +353,11 @@ describe("V58 Nostr decode mapping & adoption event", () => {
     assert.equal(pub.event.content.includes(r1.key), false);
 
     // Syncing onto a peer holding the old single-template state updates formatIds.
+    // V81: the published event carries ciphertext — the peer decrypts before
+    // merge (syncCampaign does this on the real path; explicit here).
     const peerLocal = [{ ...r0, nostr: { pubkey: N.campaignPubkey(r0), eventId: "e0", createdAt: 1000 } }];
-    const merged = N.applyRelayEvents(peerLocal, [pub.event]);
+    const decrypted = { ...pub.event, content: await E.decryptPayload(pub.event.content, r1.key) };
+    const merged = N.applyRelayEvents(peerLocal, [decrypted]);
     assert.equal(merged.applied, 1);
     assert.deepEqual(merged.campaigns[0].formatIds, [FMT_A, FMT_B]);
     assert.equal("formatId" in merged.campaigns[0], false);
