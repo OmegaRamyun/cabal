@@ -1,0 +1,14 @@
+# Cabal relay — Cloudflare Workers Free, one SQLite-backed Durable Object.
+# Deploy: see README.md in this folder.
+name = "cabal-relay"
+main = "src/worker.mjs"
+compatibility_date = "2025-11-01"
+
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "CabalRelay"
+
+# SQLite-backed Durable Objects are the kind Workers Free can use.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CabalRelay"]
