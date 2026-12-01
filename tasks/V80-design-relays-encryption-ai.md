@@ -2,6 +2,10 @@
 
 Status: **proposed — waiting on Cade's sign-off.** No code in this round. Once the open questions (bottom) are answered, this splits into the build tasks listed in "Rollout".
 
+**Positioning (Cade, Dec 1):** Cabal replaces the grey-market Telegram/WhatsApp game-advertising rings. Those cost nothing, and neither may Cabal. Every feature must work **free, with no paid API, and on any social network**. Nothing that asks members to pay ships.
+
+**Decided Dec 1:** relay on **Cloudflare Workers via Nosflare** (section 2). The **X API is dropped** entirely: no BYO key, no proxy, no X posting.
+
 Scope, from Cade (Dec 1):
 - No Claude Artifact build: "too much work for what should effectively be a social media site." The hosted static site stays the only target.
 - Encrypt ring events, add default relays, and run a dirt-cheap relay of our own. More relays must not split rings across people with different relay lists.
@@ -34,7 +38,12 @@ It only needs to store Cabal's own events: kinds 30078 and 78 with `["t","cabal"
 | **A. strfry on a small VPS** | The standard C++ relay. A write-policy plugin ([Chief](https://github.com/0xtrr/chief) or [Noteguard](https://github.com/damus-io/noteguard)) whitelists our kinds and tag, and caps event size. | A few $/month for the smallest VPS (price unverified; check the provider). | Linux box: updates, TLS, backups. strfry's docs warn that a known relay gets hammered by spam traffic even when its write policy rejects the posts. |
 | **B. Nosflare on Cloudflare Workers** | A serverless relay ([repo](https://github.com/Spl0itable/nosflare)) on Workers + D1/R2/Durable Objects. No server to maintain. | Possibly inside Cloudflare's free tier at our volume; the Workers Paid plan is the fallback. Its README claims 75–90% cheaper than traditional hosting, but gives no itemised numbers. **Price it against Cloudflare's current rates before committing.** | No box. A fork is needed to add the Cabal-only write policy. Different forks use different storage, so pick one and pin it. |
 
-**Recommendation:** B if a pricing check shows the free tier covers us, otherwise A.
+**Decision: B (Nosflare on Cloudflare Workers).** Cost check, Dec 1, from Cloudflare's docs:
+- **Workers Free includes SQLite-backed Durable Objects:** 100,000 requests/day and 5 GB of storage. ([pricing](https://developers.cloudflare.com/durable-objects/platform/pricing), [limits](https://developers.cloudflare.com/durable-objects/platform/limits))
+- **WebSocket traffic is cheap:** incoming messages bill at 20:1, outgoing messages and pings are free, and hibernated idle sockets cost no duration.
+- **What that means for Cabal:** one sync is about 1–2 billed requests, so the free tier covers tens of thousands of syncs a day. Expected cost: **$0/month**. A VPS (option A) would be a few $/month plus upkeep.
+- **What happens at the limit:** over the free limit, requests **fail** (no surprise bill) until 00:00 UTC. The ring's other relays carry it, and Workers Paid is the upgrade path if Cabal outgrows free.
+- **Before deploying:** pick or fork a Nosflare variant that stores everything in **Durable Objects SQLite only**. Some variants use D1/R2/KV, which may not fit the free tier. Then add the Cabal-only write policy.
 
 **Either way:**
 - The relay config lives in a new `relay/` folder: policy file, deploy notes, and a health-check script.
@@ -124,7 +133,7 @@ This reverses part of the Nov 22 "Remove the AI" ruling, at Cade's request, Dec 
 - It breaks X's terms, and accounts get banned. A ring tool that gets its members banned is worse than no data.
 - X actively fights it, so a scraper breaks every few weeks.
 
-Everything below gets real numbers without it, cheapest first.
+And no X API either: it costs money per post, which members of a free ring tool won't pay (Cade, Dec 1). Everything below is free, cheapest first.
 
 ### a. Bluesky: free real engagement numbers, today
 
@@ -133,85 +142,33 @@ Everything below gets real numbers without it, cheapest first.
 - Ring members already record their quote URL when they tap "I posted it". So for every Bluesky post in a ring we can show live engagement, plus totals per ring and per template, with no account.
 - **Verify from a live browser before building:** whether `public.api.bsky.app` allows browser (CORS) calls.
 
-### b. X with each member's own API key
-
-- X moved to **pay-per-use credits**, bought upfront in the Developer Console, with no subscription. Reads are capped at 3M posts/month. [docs.x.com/x-api/getting-started/pricing](https://docs.x.com/x-api/getting-started/pricing)
-- One third-party guide quotes reads of *your own account's* data at $0.001 per resource (1,000 for $1). **Unverified against X's rate card.** If true, checking a ring member's handful of quote posts costs fractions of a cent.
-- **How it would work:**
-  1. Each member optionally adds their **own** X key.
-  2. Cabal fetches `public_metrics` (likes, reposts, quotes, replies, impressions) for **their own** quote posts only.
-  3. The numbers go into the ring as an encrypted assist update, so the whole ring sees totals while each person only spends their own credits.
-- **Catch: X's API refuses calls from web pages (no CORS).** It needs a tiny pass-through proxy: one Cloudflare Worker, the same account as the relay if we pick option B.
-  - It forwards the request with the user's key and stores nothing.
-  - It's a server, but a stateless ~30-line one. Its code lives in `relay/` and is auditable.
-  - The key still lives only in the user's browser. The proxy sees it in transit, and the UI says so.
-- Members without a key fall back to (c).
-
-### c. Self-reported numbers
+### b. Self-reported numbers
 
 - Paste likes, reposts and views from X Analytics next to the post, labelled "self-reported".
 - It's zero cost and works on every platform, and it's honest because it's labelled.
 
-### d. Click and wishlist data the dev already owns
+### c. Click and wishlist data the dev already owns
 
 - Each ring member gets their **own Steam UTM link** (the UTM builder already exists).
 - Steamworks then shows the game's dev exactly which member's post drove visits and wishlists. That's the number that actually matters, and it's first-party data with no scraping.
 - The dev can optionally post the totals back to the ring.
 
-### e. Deeplink-only counts (what we can already do)
+### d. Deeplink-only counts (what we can already do)
 
 - Count rings, posts made, and members who followed through, per template. That's mostly built (V46 popularity).
 - It measures participation, not reach. Useful, but not enough on its own.
 
-### Product shape (Cade, Dec 1): "free and socials-agnostic, usable as social media management; other APIs later, but X is a must"
+### Social media management, the free way
 
-There are two tiers. Everything that works for free keeps working for anyone who never connects anything.
-
-| | **Free (default, any platform)** | **X connected (opt-in, member's own X developer app)** |
-|---|---|---|
-| Posting | Platform composers via Web Intents / by hand, as today | Same, **plus** "Post to X" from inside Cabal |
-| Scheduling | Plan posts on a calendar; at the time, a reminder plus one tap opens the composer | Same reminder, but the tap posts through the API |
-| Data | Posts made (e), Bluesky engagement (a), self-reported (c), Steam UTM (d) | Plus measured X `public_metrics` for the member's own posts (b) |
-| Cost | $0 | The member's own X credits. AGENTS.md's verified anchor: **$0.20 per URL-bearing post** written via the API. Reads are cheap (see 5b) |
-
-#### X posting: rules it changes, and the line it keeps
-
-AGENTS.md says "No auto-posting… Posting happens only when a human taps Post in the platform's own composer." Proposed amendment:
-
-> Posting may also happen through a platform API **when the human taps Post on that one post inside Cabal**, with their own account and their own developer credentials.
-> Still banned: bulk, looped or unattended posting, auto-like/follow/comment/DM, and posting for another member.
-
-#### Technical shape of X posting
-
-- **Sign-in:** the member signs in with OAuth 2.0 (PKCE) to **their own** X developer app.
-- **The proxy:** X's token and posting endpoints refuse browser calls. So they go through the same stateless pass-through Worker as 5b. It stores nothing and forwards each request once.
-- **Token storage:** tokens live only in that member's browser. This needs the same AGENTS.md amendment as the AI keys: credentials allowed in the user's own `localStorage`, never committed, never synced to the ring.
-
-#### Scheduling without a server
-
-There are two options:
-
-- **Reminder-at-time (recommended):** the PWA or tab shows the due post, and the member taps once.
-  - Free and serverless.
-  - It keeps the "human taps Post" rule.
-  - It only fires while the app is open, unless the browser grants notifications, which installed PWAs usually do.
-- **True unattended send:** needs a server that **holds members' X tokens** and posts on a timer (a Worker cron + storage).
-  - That's a real backend with credential custody.
-  - It breaks "no tokens stored anywhere", and it is exactly the unattended posting the rule above bans.
-  - **Not proposed.** Listed only so it's a deliberate no.
-
-#### Other networks later
-
-Same adapter shape per platform (`src/platforms/<name>.mjs`: compose URL, optional API post, optional metrics). This mirrors Postiz's pattern only, re-implemented (AGPL rule).
-
-- **Bluesky:** posting needs an app password or OAuth; reading is already free.
-- **Mastodon / Threads:** come after X.
+- **Platform adapters:** one adapter per network (`src/platforms/<name>.mjs`: compose URL / Web Intent, how to record the posted URL, optional free read API). Today's intents move behind it, and adding a network later is one file.
+- **Planner:** a post calendar per ring, with reminders at the planned time. These show in-app, plus browser notifications in the installed PWA. One tap opens that platform's own composer with the draft ready. Free, serverless, and posting stays a human tap.
+- **No unattended posting and no paid APIs.** "Post while I'm away" would need a server holding members' logins. That's a deliberate no.
 
 ### What feeds template/ring popularity
 
-Popularity becomes posts made (e), plus engagement from (a), (b) and (c), each labelled with its source. "Measured" and "self-reported" are never mixed silently.
+Popularity becomes posts made (d), plus engagement from (a) and (b), each labelled with its source. "Measured" and "self-reported" are never mixed silently.
 
-**Proposed build order:** Bluesky metrics first (free, no key, immediate). Then the self-reported field. Then the X BYO-key + proxy if the X rate card holds up. UTM per member can ship any time.
+**Proposed build order:** Bluesky metrics first (free, no key, immediate), then the self-reported field. UTM per member can ship any time. X numbers come from members typing them in from X Analytics (self-reported, labelled).
 
 ## 6. Rollout (build tasks after sign-off)
 
@@ -219,7 +176,7 @@ Popularity becomes posts made (e), plus engagement from (a), (b) and (c), each l
 |---|---|---|
 | V80a | Popularity tag fallback for non-JSON content + test | — |
 | V80b | Ring-carried relays: `ring.relays`, join reads link relays, client uses ring ∪ extras, relay-change republish | — |
-| V80c | Our relay: `relay/` config + policy + deploy notes + health check; live-verify; add to defaults | Q1–Q3 below |
+| V80c | Our relay: Nosflare (Durable Objects SQLite variant) on Cloudflare Workers Free; `relay/` holds the fork pin, Cabal-only write policy, deploy notes, health check; live-verify; add to defaults | Q1–Q2 below |
 | V80d | Encrypted content, **read** support (`cabal1:`), privacy copy | V80a |
 | V80e | Encrypted content, **write**, at least 1 release after V80d | V80d shipped |
 | V80f | AI settings + provider module + AGENTS.md / REDESIGN-BRIEF rule change | Q4 |
@@ -227,20 +184,16 @@ Popularity becomes posts made (e), plus engagement from (a), (b) and (c), each l
 | V80h | Campaign setup helper | V80f |
 | V80i | Bluesky engagement for recorded quote URLs (per post, ring and template totals, source-labelled) | live CORS check |
 | V80j | Self-reported engagement field on "I posted it" | — |
-| V80k | X BYO key + stateless pass-through Worker for `public_metrics` of the member's own posts | Q6, Q1 |
 | V80l | Per-member Steam UTM links + optional dev-posted totals | — |
 | V80m | Platform adapter layer (`src/platforms/*.mjs`) wrapping today's intents | — |
-| V80n | Planner: post calendar + reminder-at-time (notifications in the installed PWA) | V80m |
-| V80o | X connect (OAuth 2.0 PKCE via the Worker) + "Post to X" on a human tap + metrics for own posts | V80k, Q7 |
+| V80n | Planner: post calendar + reminder-at-time (notifications in the installed PWA), one tap opens the platform composer | V80m |
 
 Each task follows AGENTS.md: one file set, one acceptance test, a version.json patch bump per merge.
 
 ## 7. Open questions for Cade
 
-1. **Relay host:** Cloudflare Workers (Nosflare) or a small VPS (strfry)? Whose account pays?
-2. **Relay domain:** e.g. `relay.<your domain>`. Do you have a domain, or should we use the host's default subdomain?
+1. **Cloudflare account:** yours? Deploy needs your login. I'll write the steps, and you click through them, or run the one deploy command.
+2. **Relay domain:** a custom domain (`relay.<yours>`), or the free `*.workers.dev` address?
 3. **Read AUTH on our relay:** require it (rings invisible even as ciphertext to outsiders), or leave reads open (simpler; encryption already hides content)?
-4. **AI providers:** start with the five that work from a browser (Gemini, Anthropic, OpenAI, OpenRouter, Groq), or fewer?
+4. **AI providers:** start with the free-tier-friendly ones (Gemini free tier, Groq free tier), plus Anthropic/OpenAI/OpenRouter for people who already pay? The AI stays optional: with no key, nothing changes.
 5. **Template usage stays public** under encryption (needed for popularity counts). OK, or should rings be able to hide it too (they'd drop out of popularity)?
-6. **X data:** OK to run the stateless X pass-through Worker (section 5b)? And should anyone confirm the per-read price in X's Developer Console before we build it?
-7. **Rule change for X posting:** OK to amend AGENTS.md so a human tap on one post inside Cabal may post through the X API (own account, own credentials), with tokens kept in that browser only? Unattended scheduled posting stays banned.
