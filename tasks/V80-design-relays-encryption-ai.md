@@ -163,6 +163,50 @@ Everything below gets real numbers without it, cheapest first.
 - Count rings, posts made, and members who followed through, per template. That's mostly built (V46 popularity).
 - It measures participation, not reach. Useful, but not enough on its own.
 
+### Product shape (Cade, Dec 1): "free and socials-agnostic, usable as social media management; other APIs later, but X is a must"
+
+There are two tiers. Everything that works for free keeps working for anyone who never connects anything.
+
+| | **Free (default, any platform)** | **X connected (opt-in, member's own X developer app)** |
+|---|---|---|
+| Posting | Platform composers via Web Intents / by hand, as today | Same, **plus** "Post to X" from inside Cabal |
+| Scheduling | Plan posts on a calendar; at the time, a reminder plus one tap opens the composer | Same reminder, but the tap posts through the API |
+| Data | Posts made (e), Bluesky engagement (a), self-reported (c), Steam UTM (d) | Plus measured X `public_metrics` for the member's own posts (b) |
+| Cost | $0 | The member's own X credits. AGENTS.md's verified anchor: **$0.20 per URL-bearing post** written via the API. Reads are cheap (see 5b) |
+
+#### X posting: rules it changes, and the line it keeps
+
+AGENTS.md says "No auto-posting… Posting happens only when a human taps Post in the platform's own composer." Proposed amendment:
+
+> Posting may also happen through a platform API **when the human taps Post on that one post inside Cabal**, with their own account and their own developer credentials.
+> Still banned: bulk, looped or unattended posting, auto-like/follow/comment/DM, and posting for another member.
+
+#### Technical shape of X posting
+
+- **Sign-in:** the member signs in with OAuth 2.0 (PKCE) to **their own** X developer app.
+- **The proxy:** X's token and posting endpoints refuse browser calls. So they go through the same stateless pass-through Worker as 5b. It stores nothing and forwards each request once.
+- **Token storage:** tokens live only in that member's browser. This needs the same AGENTS.md amendment as the AI keys: credentials allowed in the user's own `localStorage`, never committed, never synced to the ring.
+
+#### Scheduling without a server
+
+There are two options:
+
+- **Reminder-at-time (recommended):** the PWA or tab shows the due post, and the member taps once.
+  - Free and serverless.
+  - It keeps the "human taps Post" rule.
+  - It only fires while the app is open, unless the browser grants notifications, which installed PWAs usually do.
+- **True unattended send:** needs a server that **holds members' X tokens** and posts on a timer (a Worker cron + storage).
+  - That's a real backend with credential custody.
+  - It breaks "no tokens stored anywhere", and it is exactly the unattended posting the rule above bans.
+  - **Not proposed.** Listed only so it's a deliberate no.
+
+#### Other networks later
+
+Same adapter shape per platform (`src/platforms/<name>.mjs`: compose URL, optional API post, optional metrics). This mirrors Postiz's pattern only, re-implemented (AGPL rule).
+
+- **Bluesky:** posting needs an app password or OAuth; reading is already free.
+- **Mastodon / Threads:** come after X.
+
 ### What feeds template/ring popularity
 
 Popularity becomes posts made (e), plus engagement from (a), (b) and (c), each labelled with its source. "Measured" and "self-reported" are never mixed silently.
@@ -185,6 +229,9 @@ Popularity becomes posts made (e), plus engagement from (a), (b) and (c), each l
 | V80j | Self-reported engagement field on "I posted it" | — |
 | V80k | X BYO key + stateless pass-through Worker for `public_metrics` of the member's own posts | Q6, Q1 |
 | V80l | Per-member Steam UTM links + optional dev-posted totals | — |
+| V80m | Platform adapter layer (`src/platforms/*.mjs`) wrapping today's intents | — |
+| V80n | Planner: post calendar + reminder-at-time (notifications in the installed PWA) | V80m |
+| V80o | X connect (OAuth 2.0 PKCE via the Worker) + "Post to X" on a human tap + metrics for own posts | V80k, Q7 |
 
 Each task follows AGENTS.md: one file set, one acceptance test, a version.json patch bump per merge.
 
@@ -196,3 +243,4 @@ Each task follows AGENTS.md: one file set, one acceptance test, a version.json p
 4. **AI providers:** start with the five that work from a browser (Gemini, Anthropic, OpenAI, OpenRouter, Groq), or fewer?
 5. **Template usage stays public** under encryption (needed for popularity counts). OK, or should rings be able to hide it too (they'd drop out of popularity)?
 6. **X data:** OK to run the stateless X pass-through Worker (section 5b)? And should anyone confirm the per-read price in X's Developer Console before we build it?
+7. **Rule change for X posting:** OK to amend AGENTS.md so a human tap on one post inside Cabal may post through the X API (own account, own credentials), with tokens kept in that browser only? Unattended scheduled posting stays banned.
