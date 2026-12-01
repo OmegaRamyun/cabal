@@ -14,9 +14,12 @@ test("nav is three places: Home, Discover, Settings", () => {
 });
 
 test("cut modules are gone", () => {
-  for (const f of ["gamify", "background", "checklist", "atom", "kickstarter", "steam", "templates"]) {
+  for (const f of ["gamify", "background", "checklist", "atom", "steam", "templates"]) {
     assert.equal(existsSync(new URL(`../src/${f}.mjs`, import.meta.url)), false, `${f}.mjs removed`);
   }
+  // V80q: kickstarter.mjs is back as the Kickstarter ring module, without the calculator.
+  const ks = readFileSync(new URL("../src/kickstarter.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(ks, /expectedBackers|expectedRaise|goalCheck|compareCases|PRESETS/);
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   assert.doesNotMatch(app, /gamify|checklist\.mount|background\.mount|renderTools/);
 });

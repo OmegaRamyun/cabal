@@ -14,6 +14,7 @@
 import * as campaignModel from './campaign.mjs';
 import { generateCampaignKey } from './nostr.mjs';
 import { NAV_ICONS } from './nav.mjs';
+import { isKickstarterUrl } from './kickstarter.mjs';
 
 export const STORE_KEYS = {
   game: 'cabal.v2.game',
@@ -113,6 +114,8 @@ export function validateRingCreation(input = {}) {
   const ringName = String(input.ringName ?? input.title ?? '').trim();
   if (!gameName) errors.push('Game name is required.');
   if (!ringName) errors.push('Ring name is required.');
+  const ks = String(input.kickstarter ?? '').trim();
+  if (ks && !isKickstarterUrl(ks)) errors.push('Kickstarter link should look like https://www.kickstarter.com/projects/you/your-game.');
 
   const postUrl = String(input.postUrl ?? input.url ?? '').trim();
   if (postUrl) {
@@ -152,6 +155,7 @@ export function buildMergedCreation(input = {}) {
   const ringName = String(input.ringName ?? input.title ?? '').trim();
   const steam = String(input.steam ?? '').trim();
   const itch = String(input.itch ?? '').trim();
+  const kickstarter = String(input.kickstarter ?? '').trim();
   const postUrl = String(input.postUrl ?? input.url ?? '').trim();
   const postText = String(input.postText ?? input.text ?? '').trim();
   const parsedUrl = postUrl ? parsePostUrl(postUrl) : { platform: 'other' };
@@ -168,6 +172,9 @@ export function buildMergedCreation(input = {}) {
   const finalItch = itch || (input.itch === undefined ? prevLinks.itch || '' : '');
   if (finalSteam) links.steam = finalSteam;
   if (finalItch) links.itch = finalItch;
+  // V80q: Kickstarter project page (counts as a real game page for listing).
+  const finalKs = kickstarter || (input.kickstarter === undefined ? prevLinks.kickstarter || '' : '');
+  if (finalKs) links.kickstarter = finalKs;
   if (handle && (parsedUrl.platform === 'x' || (!postUrl && prevLinks.x))) {
     links.x = prevLinks.x || `https://x.com/${handle.replace(/^@/, '')}`;
   } else if (prevLinks.x) {
@@ -545,6 +552,7 @@ function gameLinksHtml(game) {
   const out = [];
   if (links.steam) out.push(`<a class="platform-chip" href="${esc(links.steam)}" target="_blank" rel="noopener noreferrer">Steam</a>`);
   if (links.itch) out.push(`<a class="platform-chip" href="${esc(links.itch)}" target="_blank" rel="noopener noreferrer">itch.io</a>`);
+  if (links.kickstarter) out.push(`<a class="platform-chip" href="${esc(links.kickstarter)}" target="_blank" rel="noopener noreferrer">Kickstarter</a>`);
   if (links.x) out.push(`<a class="platform-chip" href="${esc(links.x)}" target="_blank" rel="noopener noreferrer">X</a>`);
   return out.join('');
 }
@@ -764,6 +772,9 @@ export function mount(rootEl, ctx) {
               <label>itch.io link (optional)
                 <input type="url" name="itch" value="${esc(existingLinks.itch || '')}" placeholder="https://...itch.io/..." autocomplete="off">
               </label>
+              <label>Kickstarter link (optional)
+                <input type="url" name="kickstarter" value="${esc(existingLinks.kickstarter || '')}" placeholder="https://www.kickstarter.com/projects/..." autocomplete="off">
+              </label>
             </div>
             <label>Link to a post (optional)
               <input type="url" name="url" placeholder="https://x.com/.../status/... or bsky.app / reddit / youtube" autocomplete="off">
@@ -842,6 +853,7 @@ export function mount(rootEl, ctx) {
         handle: data.get('handle'),
         steam: data.get('steam'),
         itch: data.get('itch'),
+        kickstarter: data.get('kickstarter'),
         postUrl: data.get('url'),
         platform: data.get('platform'),
         postText: data.get('text'),

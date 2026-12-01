@@ -10,6 +10,7 @@
 
 import * as campaignModel from './campaign.mjs';
 import * as engagement from './engagement.mjs';
+import * as kickstarter from './kickstarter.mjs';
 import { ringSummary, resolveStore } from './home.mjs';
 import * as quoteComposer from './quote-composer.mjs';
 import * as nostrModel from './nostr.mjs';
@@ -844,6 +845,7 @@ export function mount(rootEl, ctx) {
     const links = game.links || {};
     const gameLinks = [
       links.steam ? `<a class="platform-chip" href="${esc(links.steam)}" target="_blank" rel="noopener noreferrer">Steam</a>` : '',
+      links.kickstarter ? `<a class="platform-chip" href="${esc(links.kickstarter)}" target="_blank" rel="noopener noreferrer">Kickstarter</a>` : '',
       links.itch ? `<a class="platform-chip" href="${esc(links.itch)}" target="_blank" rel="noopener noreferrer">itch.io</a>` : '',
       links.x ? `<a class="platform-chip" href="${esc(links.x)}" target="_blank" rel="noopener noreferrer">X</a>` : '',
     ]
@@ -902,6 +904,39 @@ export function mount(rootEl, ctx) {
       ? `${relayConfig.relays.length} relay${relayConfig.relays.length === 1 ? '' : 's'} configured`
       : 'Local only \u00b7 relays not configured';
 
+    // V80q: Kickstarter ring panel — phase + countdown from the ring window;
+    // the creator sets the launch/end dates here.
+    const isKs = kickstarter.isKickstarterRing(campaign);
+    const phase = isKs ? kickstarter.phaseFor(campaign.window) : null;
+    const amCreator = !!me.handle && isCreator(campaign, me.handle);
+    const toLocal = (iso) => { const d = new Date(iso || ''); return Number.isNaN(d.getTime()) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+    const kickstarterHtml = isKs
+      ? `<section class="ring-kickstarter" aria-label="Kickstarter campaign">
+          <h3 class="section-eyebrow">Kickstarter</h3>
+          <p class="ks-phase"><strong>${esc(phase.label)}</strong>${(() => { const c = kickstarter.countdown(campaign.window); return c ? ` · <span class="ks-countdown">${esc(c)}</span>` : ''; })()}</p>
+          <p class="explainer">${esc(phase.detail)}</p>
+          ${amCreator ? `<details class="ks-dates"${phase.id === 'unset' ? ' open' : ''}>
+              <summary>${phase.id === 'unset' ? 'Set the campaign dates' : 'Change the campaign dates'}</summary>
+              <form class="cabal-form" data-ks-dates>
+                <div class="cabal-form-row">
+                  <label>Launch<input type="datetime-local" name="start" value="${esc(toLocal(campaign.window?.start))}" required></label>
+                  <label>End<input type="datetime-local" name="end" value="${esc(toLocal(campaign.window?.end))}" required></label>
+                </div>
+                <p class="form-error" data-ks-error hidden></p>
+                <div class="cabal-form-footer"><button type="submit" class="btn-sm">Save dates</button></div>
+              </form>
+            </details>` : (phase.id === 'unset' ? '<p class="muted">The ring\u2019s creator hasn\u2019t set the campaign dates yet.</p>' : '')}
+        </section>`
+      : '';
+    // V80l: this member's own tracking links (Kickstarter ref tag, Steam UTM).
+    const myLinks = alreadyMember && me.handle ? kickstarter.trackingLinks(campaign, me.handle) : [];
+    const trackingHtml = myLinks.length
+      ? `<section class="ring-tracking" aria-label="Your tracking links">
+          <h3 class="section-eyebrow">Your tracking links</h3>
+          <p class="explainer">Use these in your posts. They credit you, so the dev's own Kickstarter and Steam stats show which ringmate sent people.</p>
+          <ul class="tracking-links">${myLinks.map((l) => `<li><span class="tracking-label">${esc(l.label)}</span> <code class="tracking-url">${esc(l.url)}</code> <button type="button" class="btn-sm" data-copy-link="${esc(l.url)}">Copy</button></li>`).join('')}</ul>
+        </section>`
+      : '';
     const canAdopt = canAdoptTemplate(campaign, me);
     const templateChips = runningTemplateChips(campaign, allKnownFormats(), me);
     const templatesHtml = showTemplates
@@ -962,6 +997,8 @@ export function mount(rootEl, ctx) {
           </div>
         </header>
 
+        ${kickstarterHtml}
+        ${trackingHtml}
         ${templatesHtml}
 
         ${iAmRemoved ? `<p class="ring-removed-notice">${esc(REMOVED_NOTICE)}</p>` : ''}
@@ -1250,6 +1287,31 @@ export function mount(rootEl, ctx) {
         render();
       });
     });
+
+    // V80l: copy a tracking link.
+    rootEl.querySelectorAll('[data-copy-link]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const url = btn.dataset.copyLink;
+        try { await navigator.clipboard.writeText(url); showToast('Link copied', { doc: rootEl.ownerDocument }); }
+        catch { showToast('Copy failed — select the link and copy it by hand', { doc: rootEl.ownerDocument }); }
+      });
+    });
+    // V80q: the creator saves the Kickstarter launch/end dates (ring window).
+    const ksForm = rootEl.querySelector('[data-ks-dates]');
+    if (ksForm) {
+      ksForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const data = new FormData(ksForm);
+        const w = kickstarter.windowFromInputs(data.get('start'), data.get('end'));
+        const err = ksForm.querySelector('[data-ks-error]');
+        if (w.error) { err.textContent = w.error; err.hidden = false; return; }
+        const updated = { ...structuredClone(campaign), window: { start: w.start, end: w.end } };
+        syncCampaignToStore(store, campaign, updated);
+        campaign.window = updated.window;
+        showToast('Dates saved. Publish from Sync so the ring gets them.', { doc: rootEl.ownerDocument });
+        render();
+      });
+    }
 
     // V80j: self-reported numbers on my own assist.
     rootEl.querySelectorAll('[data-stats-post]').forEach((form) => {

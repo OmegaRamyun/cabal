@@ -33,7 +33,7 @@ export function isListable(campaign) {
   if (!campaign || typeof campaign !== "object") return false;
   const links = campaign.game?.links;
   const hasGamePage =
-    isHttpUrl(links?.steam) || isHttpUrl(links?.itch);
+    isHttpUrl(links?.steam) || isHttpUrl(links?.itch) || isHttpUrl(links?.kickstarter);
   const members = Array.isArray(campaign.members) ? campaign.members : [];
   return hasGamePage && members.length >= 2;
 }

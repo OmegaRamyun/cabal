@@ -3676,3 +3676,12 @@ body.has-ringless-cta {
 .assist-numbers summary { cursor: pointer; }
 .assist-numbers-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 0.5rem; }
 .assist-numbers-grid input { width: 100%; }
+
+/* ---- V80q/V80l: Kickstarter panel + tracking links ---- */
+.ring-kickstarter, .ring-tracking { margin-block: 1rem; }
+.ks-phase { margin: 0.25rem 0; }
+.ks-countdown { font-variant-numeric: tabular-nums; }
+.tracking-links { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 0.4rem; }
+.tracking-links li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; min-width: 0; }
+.tracking-label { font-weight: 600; min-width: 6rem; }
+.tracking-url { overflow-wrap: anywhere; min-width: 0; flex: 1 1 14rem; }
