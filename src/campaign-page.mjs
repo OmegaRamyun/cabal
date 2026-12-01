@@ -9,6 +9,7 @@
 //   store = { game, campaigns, me, saveGame, saveCampaigns, saveMe }
 
 import * as campaignModel from './campaign.mjs';
+import * as engagement from './engagement.mjs';
 import { ringSummary, resolveStore } from './home.mjs';
 import * as quoteComposer from './quote-composer.mjs';
 import * as nostrModel from './nostr.mjs';
@@ -639,7 +640,13 @@ function renderCommentsHtml(post) {
         ? ` &middot; <a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(linkLabel)}</a>`
         : '';
       const stamp = time ? ` <span class="member-time">${esc(time)}</span>` : '';
-      return `<li class="post-comment">${body}${link}${stamp}</li>`;
+      // V80i/j: engagement, labelled by source. Self-reported shows now;
+      // measured Bluesky numbers replace it once fetched (data-stats-url).
+      const self = a.stats ? `Self-reported: ${engagement.statsLine(a.stats)}` : '';
+      const stats = hasUrl || self
+        ? ` <span class="assist-stats muted"${hasUrl ? ` data-stats-url="${esc(a.url)}"` : ''}>${esc(self)}</span>`
+        : '';
+      return `<li class="post-comment">${body}${link}${stamp}${stats}</li>`;
     })
     .join('');
   return `<ul class="post-comments">${items}</ul>`;
@@ -651,11 +658,21 @@ function renderPostActionHtml(post, alreadyMember, me) {
   if (mine) {
     const hasUrl = typeof mine.url === 'string' && mine.url.trim().length > 0;
     const linkLabel = assistLinkLabel(post.platform);
+    const st = mine.stats || {};
+    const field = (name, label) => `<label>${label}<input type="number" min="0" step="1" inputmode="numeric" name="${name}" value="${Number.isFinite(st[name]) ? st[name] : ''}"></label>`;
     return `<p class="post-my-status">Contributed${
       hasUrl
         ? ` &middot; <a href="${esc(mine.url)}" target="_blank" rel="noopener noreferrer">${esc(linkLabel)}</a>`
         : ''
-    }</p>`;
+    }</p>
+    <details class="assist-numbers">
+      <summary>${mine.stats ? 'Update your numbers' : 'Add your numbers'}</summary>
+      <form class="cabal-form assist-numbers-form" data-stats-post="${esc(post.id)}">
+        <p class="explainer">From your own post's analytics (X, Threads, Reddit…). Shown to the ring as self-reported. Bluesky posts are counted automatically.</p>
+        <div class="assist-numbers-grid">${field('views', 'Views')}${field('likes', 'Likes')}${field('reposts', 'Reposts')}${field('replies', 'Replies')}</div>
+        <div class="cabal-form-footer"><button type="submit" class="btn-sm">Save numbers</button></div>
+      </form>
+    </details>`;
   }
   if (quoteComposer.isComposerPlatform(post.platform)) {
     return `<div class="post-composer" data-composer-post="${esc(post.id)}"></div>`;
@@ -759,6 +776,31 @@ export function mount(rootEl, ctx) {
     }
   }
 
+  // V80i — fill measured Bluesky stats into the feed and update the ring
+  // total. Best effort: offline / blocked just leaves self-reported numbers.
+  let engagementSeq = 0;
+  async function fillEngagement() {
+    const seq = ++engagementSeq;
+    const urls = [];
+    for (const p of campaign.posts || []) for (const a of p.assists || []) if (a?.url) urls.push(a.url);
+    const showTotals = (measured) => {
+      const line = rootEl.querySelector('[data-ring-engagement]');
+      if (!line) return;
+      const text = engagement.totalsLine(engagement.ringTotals(campaign, measured));
+      line.textContent = text;
+      line.hidden = !text;
+    };
+    showTotals(new Map());
+    if (!urls.some((u) => engagement.parseBlueskyUrl(u))) return;
+    const measured = await engagement.fetchBlueskyStats(urls, { storage: globalThis.localStorage });
+    if (seq !== engagementSeq) return; // a newer render took over
+    rootEl.querySelectorAll('[data-stats-url]').forEach((span) => {
+      const s = measured.get(span.dataset.statsUrl);
+      if (s) span.textContent = `Bluesky: ${engagement.statsLine(s)}`;
+    });
+    showTotals(measured);
+  }
+
   function render() {
     teardownComposers();
     if (!campaign) {
@@ -816,7 +858,7 @@ export function mount(rootEl, ctx) {
       .join('') +
       (stack.overflow > 0 ? `<span class="avatar avatar-sm avatar-overflow">+${stack.overflow}</span>` : '');
 
-    const feedHtml = posts.length
+    const feedHtml = (posts.length ? '<p class="ring-engagement muted" data-ring-engagement hidden></p>' : '') + (posts.length
       ? posts
           .map((post) => {
             const authorLabel = post.authorName || post.author;
@@ -850,7 +892,7 @@ export function mount(rootEl, ctx) {
             </article>`;
           })
           .join('')
-      : '<p class="empty-state">No posts in this ring yet.</p>';
+      : '<p class="empty-state">No posts in this ring yet.</p>');
 
     const platformOptionsHtml = PLATFORM_OPTIONS.map(
       (p) => `<option value="${esc(p)}">${esc(platformLabel(p))}</option>`,
@@ -1208,6 +1250,20 @@ export function mount(rootEl, ctx) {
         render();
       });
     });
+
+    // V80j: self-reported numbers on my own assist.
+    rootEl.querySelectorAll('[data-stats-post]').forEach((form) => {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(form));
+        const updated = engagement.withAssistStats(campaign, form.dataset.statsPost, me.handle, data);
+        syncCampaignToStore(store, campaign, updated);
+        showToast('Numbers saved. Publish from Sync to share them with the ring.', { doc: rootEl.ownerDocument });
+        render();
+      });
+    });
+    // V80i: measured Bluesky numbers (free public API), then the ring total.
+    fillEngagement();
 
     // "I passed it on" — self-reported receipt for the pass-it-on milestone.
     rootEl.querySelectorAll('[data-pass-on-post]').forEach((btn) => {

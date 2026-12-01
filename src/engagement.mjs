@@ -171,3 +171,15 @@ export async function fetchBlueskyStats(urls, { fetchImpl = globalThis.fetch, st
   if (fresh.size) writeCache(storage, fresh, now);
   return out;
 }
+
+/** New campaign with `handle`'s assist on `postId` carrying cleaned self-reported stats (or none when cleared). */
+export function withAssistStats(campaign, postId, handle, input, nowIso = new Date().toISOString()) {
+  const c = structuredClone(campaign);
+  const key = (h) => String(h ?? "").trim().toLowerCase();
+  const post = (c.posts ?? []).find((p) => p.id === postId);
+  const a = post?.assists?.find((x) => key(x.handle) === key(handle));
+  if (!a) return c;
+  const stats = cleanStats(input, nowIso);
+  if (stats) a.stats = stats; else delete a.stats;
+  return c;
+}

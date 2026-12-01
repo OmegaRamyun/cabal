@@ -3668,3 +3668,11 @@ body.has-ringless-cta {
 .discover-item-label { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .prepost-checks { margin: 1rem 0 0; padding-left: 1.2rem; color: var(--cabal-muted-light); font-size: 0.92em; }
 .prepost-checks li { margin-block: 0.2rem; }
+
+/* ---- V80i/j: engagement numbers ---- */
+.assist-stats:not(:empty)::before { content: " · "; }
+.ring-engagement { margin: 0 0 0.75rem; }
+.assist-numbers { margin-top: 0.4rem; }
+.assist-numbers summary { cursor: pointer; }
+.assist-numbers-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 0.5rem; }
+.assist-numbers-grid input { width: 100%; }
