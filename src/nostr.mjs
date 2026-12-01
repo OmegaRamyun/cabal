@@ -15,6 +15,19 @@ import {
   getPublicKey, generateSecretKey, isValidSecretKey, sign, verify, sha256,
   bytesToHex, hexToBytes,
 } from "./nostr-schnorr.mjs";
+import { encryptContent, openEvents } from "./ring-crypto.mjs";
+
+// V80d/V80e — encrypted ring content. Read support ships first (this
+// release); writes stay plaintext until V80e flips this, at least one
+// release later, so members on older versions are never locked out of a
+// ring mid-rollout. opts.encrypt overrides per call (tests, V80e).
+export const WRITE_ENCRYPTED = false;
+
+/** Sign an event template, encrypting its content first when asked. */
+async function sealAndSign(template, key, encrypt) {
+  const t = encrypt ? { ...template, content: await encryptContent(template.content, key) } : template;
+  return signEvent(t, key);
+}
 
 export const KIND_CAMPAIGN = 30078;
 // V79 — NIP-78 app-record kind for Cabal posts/assists (was kind 1, the
@@ -1023,6 +1036,8 @@ export async function syncCampaign(client, localCampaigns, campaignId, pubkey, o
       const camp = events.find((e) => e.kind === KIND_CAMPAIGN);
       if (camp) events = events.concat(await client.fetch(filtersForCampaign(campaignId, camp.pubkey), fetchOpts));
     }
+    // V80d: decrypt "cabal1:" content with the ring's key; plaintext passes through.
+    events = await openEvents(events, opts.key ?? local.find((c) => c.id === campaignId)?.key ?? null);
     return applyRelayEvents(local, events, { wantIds: [campaignId], ...opts });
   } catch {
     return { campaigns: local, applied: 0, rejected: [], seenIds: [] };
@@ -1042,18 +1057,19 @@ export async function publishCampaign(client, campaign, opts = {}) {
   const { key, pubkey } = campaignKeypair(campaign);
   const handle = opts.handle ?? opts.me?.handle;
   const includeCampaign = opts.includeCampaignEvent !== false;
+  const enc = opts.encrypt ?? WRITE_ENCRYPTED;
   const out = [];
-  if (includeCampaign) out.push(await signEvent(campaignEvent(campaign), key));
+  if (includeCampaign) out.push(await sealAndSign(campaignEvent(campaign), key, enc));
   for (const p of campaign.posts ?? []) {
     let pev = p.nostr?.eventId;
     if (!handle || handleKey(p.author) === handleKey(handle)) {
-      const e = await signEvent(postEvent(campaign, p, { campaignPubkey: pubkey }), key);
+      const e = await sealAndSign(postEvent(campaign, p, { campaignPubkey: pubkey }), key, enc);
       out.push(e);
       pev = e.id;
     }
     for (const a of p.assists ?? []) {
       if (!handle || handleKey(a.handle) === handleKey(handle)) {
-        out.push(await signEvent(encryptionEvent(campaign, p, a, { campaignPubkey: pubkey, postEventId: pev }), key));
+        out.push(await sealAndSign(encryptionEvent(campaign, p, a, { campaignPubkey: pubkey, postEventId: pev }), key, enc));
       }
     }
   }
@@ -1089,7 +1105,7 @@ export async function publishRemoval(client, campaign, opts = {}) {
     throw new Error("Only the campaign creator can publish a removal.");
   }
   const { key } = campaignKeypair(campaign);
-  const ev = await signEvent(removalEvent(campaign, { createdAt: opts.createdAt }), key);
+  const ev = await sealAndSign(removalEvent(campaign, { createdAt: opts.createdAt }), key, opts.encrypt ?? WRITE_ENCRYPTED);
   const relays = await client.publish(ev, { auth: key });
   // V76: stamp the local campaign when a relay accepted the removal republish,
   // so the membership line and the next removal's strictly-newer created_at
@@ -1109,7 +1125,7 @@ export async function publishAdoption(client, campaign, opts = {}) {
     throw new Error("Read-only ring — invite link key is required to publish a template update.");
   }
   const { key } = campaignKeypair(campaign);
-  const ev = await signEvent(adoptionEvent(campaign, { createdAt: opts.createdAt }), key);
+  const ev = await sealAndSign(adoptionEvent(campaign, { createdAt: opts.createdAt }), key, opts.encrypt ?? WRITE_ENCRYPTED);
   const relays = await client.publish(ev, { auth: key });
   // V76: same stamping rule as publishRemoval — stamp only on relay acceptance.
   const accepted = Object.values(relays ?? {}).some((r) => r?.ok);

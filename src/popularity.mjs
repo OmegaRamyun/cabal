@@ -4,6 +4,7 @@
 // No server, no click tracking, no X API, no per-user scores, no assist totals shown.
 
 import { KIND_CAMPAIGN, KIND_APP_RECORD, KIND_LEGACY_NOTE } from "./nostr.mjs";
+import { isEncryptedContent } from "./ring-crypto.mjs";
 
 export const FORMAT_TAG_PREFIX = "cabal:format:";
 export const DEFAULT_TIMEOUT_MS = 5000;
@@ -61,7 +62,8 @@ function lookupUsage(usageMap, id) {
 /**
  * countFormatUsage(events) -> Map<formatId, { rings: Set<pubkey>, assists: number }>
  *  - Campaign events (kind 30078): read formatId from content JSON when present,
- *    else from ["t", "cabal:format:<id>"]. Dedupe rings by pubkey (not event id).
+ *    else from ["t", "cabal:format:<id>"] (always the tags for V80 encrypted
+ *    "cabal1:" content). Dedupe rings by pubkey (not event id).
  *    Malformed non-empty content is ignored.
  *  - App-record events (kind 78; legacy kind 1 before V79): read tag only.
  *    Count as an assist for that format (never attributed to a ring —
@@ -107,7 +109,10 @@ export function countFormatUsage(events) {
         }
       };
 
-      if (ev.content !== undefined && ev.content !== null) {
+      // V80a: encrypted ring content ("cabal1:…") can't be read here, but the
+      // format tags are public — fall through to them instead of dropping the
+      // ring from the counts. Malformed plaintext is still ignored.
+      if (ev.content !== undefined && ev.content !== null && !isEncryptedContent(ev.content)) {
         if (typeof ev.content !== "string") continue;
         const trimmed = ev.content.trim();
         if (trimmed.length > 0) {
