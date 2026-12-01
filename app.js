@@ -727,9 +727,12 @@ function renderSettings(view) {
   view.textContent = '';
   settings.mount(view, {
     storage: globalThis.localStorage,
+    // All rings at once, so no single member signer: the panel falls back to
+    // each ring's campaign key (V81). Same shared backup client as ring pages.
     mountRelays: (el) => nostr.mount(el, {
       getCampaigns: () => store.campaigns,
       me: store.me,
+      backupClient: getBackupClient(),
       onMerged: (list) => store.saveCampaigns(mergeSyncedIntoStore(store.campaigns, list, null)),
     }),
   });
