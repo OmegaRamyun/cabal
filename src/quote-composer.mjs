@@ -10,7 +10,6 @@
 import { gate } from './similarity.mjs';
 import { buildIntent } from './intents.mjs';
 import { initials, avatarHue } from './campaign.mjs';
-import { trackRevision } from './gamify.mjs';
 
 export const PLATFORMS = ['x', 'bluesky'];
 const LABELS = { x: 'X', bluesky: 'Bluesky' };
@@ -311,17 +310,6 @@ export function mount(rootEl, ctx = {}) {
 
   rootEl.append(section);
 
-  // Per-post revision tracking (spec section 8 & 15): draftId = `${campaignId}:${postId}`.
-  let revisionTracker = null;
-  if (campaign?.id && post?.id) {
-    revisionTracker = trackRevision(textarea, {
-      anchorText: post.text ?? '',
-      draftId,
-      storage: ctx.storage,
-      onKindled: ctx.onKindled,
-    });
-  }
-
   function update() {
     const draft = textarea.value;
     if (!draft.trim()) {
@@ -391,7 +379,6 @@ export function mount(rootEl, ctx = {}) {
       textarea.removeEventListener('input', update);
       postedButton.removeEventListener('click', onPostedClick);
       cancelButton.removeEventListener('click', onCancelClick);
-      if (revisionTracker) revisionTracker.destroy();
       section.remove();
     },
   };

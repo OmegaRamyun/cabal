@@ -5,19 +5,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  CHECKLIST_ITEMS,
-  CAMPAIGN_CHECKLIST_ITEMS,
-  campaignChecklistItems,
-  checklistKey,
-  createCampaignChecklist,
-  toggleCampaignChecklistItem,
-  isCampaignChecklistReady,
-  getCampaignMissingItems,
-  loadCampaignChecklistState,
-  saveCampaignChecklistState,
-  mount as mountChecklist,
-} from '../src/checklist.mjs';
 
 import {
   isComposerPlatform,
@@ -220,95 +207,10 @@ function fakeRoot() {
 // --- Section 10: Per-post checklist ---
 
 describe('V39 checklist (per-post)', () => {
-  test('checklistKey uses cabal.v2.checklist.<campaignId>.<postId> and supports legacy compat', () => {
-    assert.equal(
-      checklistKey('cmp_toon0001', 'pst_aaaa1111'),
-      'cabal.v2.checklist.cmp_toon0001.pst_aaaa1111',
-    );
-    assert.notEqual(
-      checklistKey('cmp_toon0001', 'pst_aaaa1111'),
-      checklistKey('cmp_toon0001', 'pst_bbbb2222'),
-    );
-    // Omitted postId -> legacy campaign key (read-only compat).
-    assert.equal(checklistKey('cmp_toon0001'), 'cabal.v2.checklist.cmp_toon0001');
-  });
 
-  test('7-item set: 6 pre-post items + postLink; retired items removed', () => {
-    const items = campaignChecklistItems();
-    assert.equal(items.length, CHECKLIST_ITEMS.length + 1);
-    assert.equal(items.length, 7);
-    assert.equal(CAMPAIGN_CHECKLIST_ITEMS.length, 1);
-    assert.deepEqual(CAMPAIGN_CHECKLIST_ITEMS[0], {
-      id: 'postLink',
-      label: "This post's link works",
-    });
-    const ids = items.map((i) => i.id);
-    assert.ok(!ids.includes('anchorLink'));
-    assert.ok(!ids.includes('ownWordsEveryMember'));
-  });
 
-  test('two posts in the same campaign have independent checklist state', () => {
-    const a = createCampaignChecklist('cmp_toon0001', 'pst_aaaa1111');
-    const b = createCampaignChecklist('cmp_toon0001', 'pst_bbbb2222');
-    assert.equal(a.postId, 'pst_aaaa1111');
-    assert.equal(b.postId, 'pst_bbbb2222');
-    assert.notEqual(a.key, b.key);
 
-    const aNext = toggleCampaignChecklistItem(a, 'postLink', true);
-    assert.equal(aNext.state.postLink, true);
-    assert.equal(b.state.postLink, false);
-    // Retired ids are ignored.
-    const ignored = toggleCampaignChecklistItem(a, 'anchorLink', true);
-    assert.equal(ignored.state.anchorLink, undefined);
-  });
 
-  test('load/save round-trips per-post checklist and readiness requires all 7 items', () => {
-    const s = memoryStorage();
-    let cl = loadCampaignChecklistState('cmp_toon0001', 'pst_aaaa1111', s);
-    assert.equal(isCampaignChecklistReady(cl), false);
-    assert.equal(getCampaignMissingItems(cl).length, 7);
-
-    for (const item of campaignChecklistItems()) {
-      cl = toggleCampaignChecklistItem(cl, item.id, true);
-    }
-    assert.equal(isCampaignChecklistReady(cl), true);
-    saveCampaignChecklistState(cl, s);
-
-    const reloaded = loadCampaignChecklistState('cmp_toon0001', 'pst_aaaa1111', s);
-    assert.equal(isCampaignChecklistReady(reloaded), true);
-    assert.equal(reloaded.key, 'cabal.v2.checklist.cmp_toon0001.pst_aaaa1111');
-    assert.equal(reloaded.postId, 'pst_aaaa1111');
-
-    // Different post in same campaign is still unchecked.
-    const other = loadCampaignChecklistState('cmp_toon0001', 'pst_bbbb2222', s);
-    assert.equal(isCampaignChecklistReady(other), false);
-  });
-
-  test('mount fires onReadyChange with { campaignId, postId, state }', () => {
-    const root = fakeRoot();
-    const s = memoryStorage();
-    const events = [];
-    mountChecklist(root, {
-      campaignId: 'cmp_toon0001',
-      postId: 'pst_aaaa1111',
-      storage: s,
-      onReadyChange: (ready, info) => events.push({ ready, info }),
-    });
-    assert.equal(events.length, 1);
-    assert.equal(events[0].ready, false);
-    assert.equal(events[0].info.campaignId, 'cmp_toon0001');
-    assert.equal(events[0].info.postId, 'pst_aaaa1111');
-
-    const boxes = root.findAll((el) => el.tagName === 'INPUT' && el.type === 'checkbox');
-    assert.equal(boxes.length, 7);
-    for (const box of boxes) {
-      box.checked = true;
-      box.dispatch('change');
-    }
-    assert.equal(events.length, 2);
-    assert.equal(events[1].ready, true);
-    assert.equal(events[1].info.postId, 'pst_aaaa1111');
-  });
 });
 
 // --- Section 8: Composer (two-tier, target-post scoped) ---

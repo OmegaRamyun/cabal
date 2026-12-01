@@ -126,6 +126,9 @@
   --cabal-ember-deep: #a84318;
   --cabal-ember-soft: rgba(200, 80, 30, 0.16);
   --cabal-ember-glow: rgba(200, 80, 30, 0.25);
+  --cabal-bg-glow-ember: rgba(201, 120, 60, 0.13);
+  --cabal-bg-glow-gold: rgba(201, 162, 74, 0.06);
+  --cabal-paper: #ffffff;
   --cabal-gold: #c9a24a;
   --cabal-gold-bright: #dfc073;
   --cabal-gold-soft: rgba(201, 162, 74, 0.12);
@@ -208,7 +211,11 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--cabal-surface-0);
+  background:
+    radial-gradient(ellipse 90% 55% at 50% -8%, var(--cabal-bg-glow-ember), transparent 70%),
+    radial-gradient(ellipse 70% 45% at 85% 105%, var(--cabal-bg-glow-gold), transparent 70%),
+    var(--cabal-surface-0);
+  background-attachment: fixed;
   color: var(--cabal-bone);
   overflow-x: clip;
   display: grid;
@@ -448,23 +455,8 @@ button.quote-posted:hover:not(:disabled) {
   box-shadow: 0 0 14px var(--cabal-ember-glow);
 }
 
-/* ---- V34: Shadow Cabal backdrop (canvas + readability scrim) ---- */
-.cabal-bg {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-.cabal-bg-canvas,
-.cabal-bg-scrim {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
+/* ---- V80p: the animated V34 backdrop is gone; body carries a static
+   ember-and-ash gradient in the same palette (no canvas, no battery cost). ---- */
 /* Keep app shell chrome and content above .cabal-bg */
 .app-header,
 .app-banners,
@@ -3660,3 +3652,19 @@ body.has-ringless-cta {
   margin: 0 auto;
   padding: 2rem 1.25rem;
 }
+
+/* ---- V80p: Settings, Discover list/map toggle, inline pre-post checks ---- */
+.settings-section { margin-block: 1.5rem; }
+.settings-section h3 { margin-bottom: 0.35rem; }
+.donate-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.donate-address { overflow-wrap: anywhere; }
+.donate-qr { display: block; width: 180px; height: 180px; max-width: 100%; border-radius: 6px; background: var(--cabal-paper); padding: 6px; }
+.discover-map-host { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.discover-toggle { position: relative; z-index: 3; flex: none; align-self: flex-start; display: inline-flex; gap: 0; margin-block: 0.75rem; border: 1px solid var(--cabal-input-edge); border-radius: 8px; overflow: hidden; }
+.discover-toggle-btn { border: 0; border-radius: 0; background: transparent; color: inherit; padding: 0.4rem 1rem; cursor: pointer; }
+.discover-toggle-btn[aria-pressed="true"] { background: var(--cabal-ember-glow); font-weight: 600; }
+.discover-items { list-style: none; padding: 0; margin: 0 0 1.25rem; display: grid; gap: 0.5rem; }
+.discover-item-open { width: 100%; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; text-align: left; padding: 0.7rem 0.9rem; border-radius: 8px; cursor: pointer; }
+.discover-item-label { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.prepost-checks { margin: 1rem 0 0; padding-left: 1.2rem; color: var(--cabal-muted-light); font-size: 0.92em; }
+.prepost-checks li { margin-block: 0.2rem; }

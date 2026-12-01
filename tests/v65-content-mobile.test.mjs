@@ -18,15 +18,6 @@ import {
   introPageIdForRoute,
   mount as mountIntro,
 } from "../src/intro.mjs";
-import {
-  createJournal,
-  markPageRead,
-  markDiscovered,
-  markFirstAssist,
-  shouldShowJournal,
-  record,
-  mount as mountJournal,
-} from "../src/gamify.mjs";
 import { backTargetForRoute } from "../src/nav.mjs";
 import {
   DEFAULT_DISCLOSURE_REMINDER,
@@ -159,44 +150,8 @@ describe("V66 — Field Journal hidden until first assist", () => {
     posts: [{ id: "pst_1", assists: [{ handle: "@ada", status: "contributed" }] }],
   };
 
-  test("hidden on first-run, ringless, and read-only states", () => {
-    let j = createJournal();
-    assert.equal(shouldShowJournal(j), false);
-    j = markPageRead(j, "intro");
-    j = markDiscovered(j, "cmp_1");
-    assert.equal(shouldShowJournal(j), false);
-    assert.equal(shouldShowJournal(j, { campaigns: [demoRingWithAssist], me: { handle: "@ada" } }), false);
-  });
 
-  test("shown after first assist via journal flag, record('assist'), or real ring assist", () => {
-    const j = markFirstAssist(createJournal());
-    assert.equal(shouldShowJournal(j), true);
 
-    const st = memStorage();
-    const rec = record("assist", {}, st);
-    assert.equal(rec.journal.firstAssist, true);
-    assert.equal(shouldShowJournal(rec.journal), true);
-
-    assert.equal(
-      shouldShowJournal(createJournal(), { campaigns: [realRingWithAssist], me: { handle: "ada" } }),
-      true,
-    );
-    assert.equal(shouldShowJournal(createJournal(), { forceShow: true }), true);
-  });
-
-  test("mount() renders nothing before first assist and renders after record('assist')", () => {
-    const st = memStorage();
-    const root = freshRoot();
-    const handle = mountJournal(root, { storage: st, pageIds: ["intro"] });
-    assert.equal(root.hidden, true);
-    assert.equal(root.children.length, 0);
-    assert.equal(root.textContent, "");
-
-    record("assist", {}, st);
-    handle.refresh();
-    assert.equal(root.hidden, false);
-    assert.ok(root.textContent.includes("Field journal"));
-  });
 });
 
 describe("V68(a) — Breadcrumb shows each intro page's own title", () => {
@@ -208,8 +163,8 @@ describe("V68(a) — Breadcrumb shows each intro page's own title", () => {
     assert.equal(introTarget.title, "How rings work");
     assert.equal(howTarget.title, "How rings work");
     assert.equal(theoryTarget.title, "The theory");
-    assert.equal(theoryTarget.href, "#/tools");
-    assert.equal(theoryTarget.label, "Tools");
+    assert.equal(theoryTarget.href, "#/settings");
+    assert.equal(theoryTarget.label, "Settings");
 
     for (const t of [introTarget, howTarget, theoryTarget]) {
       assert.notEqual(t.title, "What Cabal is");

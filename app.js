@@ -11,7 +11,8 @@
 //                          templates as nodes, edges from real data
 //   #/campaigns/new       New post format (V49 create form, renamed V69)
 //   #/format/<id>         one campaign template's page
-//   #/tools               campaign tools (Kickstarter, Steam, Discord, checklist)
+//   #/settings            settings: relays, AI key, Discord webrings, terms, donate
+//                         (#/tools is a legacy alias — V80p removed the tools page)
 //   #/terms               disclaimers and terms
 //   #/intro[/how|/theory] intro pages — what Cabal is, how it works, the theory
 //   #c=<payload>          link intent — opens the app straight into a campaign
@@ -29,19 +30,15 @@ import * as discovery from './src/discovery.mjs';
 import * as demo from './src/demo.mjs';
 import * as updater from './src/updater.mjs';
 import * as terms from './src/terms.mjs';
-import * as discord from './src/discord.mjs';
-import * as kickstarter from './src/kickstarter.mjs';
-import * as steam from './src/steam.mjs';
-import * as checklist from './src/checklist.mjs';
 import * as intro from './src/intro.mjs';
-import * as background from './src/background.mjs';
-import * as gamify from './src/gamify.mjs';
 import * as formats from './src/campaign-formats.mjs';
 import * as userFormats from './src/user-formats.mjs';
 import * as popularity from './src/popularity.mjs';
 import * as graph from './src/graph.mjs';
 import * as nodeView from './src/node-view.mjs';
 import * as navChrome from './src/nav.mjs';
+import * as settings from './src/settings.mjs';
+import * as discoverList from './src/discover-list.mjs';
 import { mergeSyncedIntoStore } from './src/sync-target.mjs';
 
 const backend = createStore();
@@ -154,10 +151,11 @@ export function parseHash(hash = '') {
   if (view === 'format' && param) {
     return { view: 'format', formatId: decodeURIComponent(param) };
   }
+  if (view === 'settings') return { view: 'settings' };
   if (view === 'tools') {
-    // V65: Theory lives in Tools/Docs now.
+    // V80p: the tools page is gone; old links land on Settings.
     if (param === 'theory') return { view: 'intro', pageId: 'theory' };
-    return { view: 'tools' };
+    return { view: 'settings' };
   }
   if (view === 'terms') return { view: 'terms' };
   if (view === 'intro') {
@@ -184,34 +182,6 @@ function syncNav(view, opts = {}) {
   document.querySelectorAll('[data-nav]').forEach((el) => {
     if (el.dataset.nav === current) el.setAttribute('aria-current', 'page');
     else el.removeAttribute('aria-current');
-  });
-}
-
-function wireToolsMenu() {
-  const button = document.querySelector('#tools-menu-button');
-  const list = document.querySelector('#tools-menu-list');
-  if (!button || !list) return;
-  const close = () => {
-    list.hidden = true;
-    button.setAttribute('aria-expanded', 'false');
-  };
-  button.addEventListener('click', (event) => {
-    event.stopPropagation();
-    const willOpen = list.hidden;
-    list.hidden = !willOpen;
-    button.setAttribute('aria-expanded', String(willOpen));
-  });
-  document.addEventListener('click', (event) => {
-    if (!list.hidden && !event.target.closest('.nav-menu')) close();
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !list.hidden) {
-      close();
-      button.focus();
-    }
-  });
-  list.addEventListener('click', (event) => {
-    if (event.target.closest('a')) close();
   });
 }
 
@@ -388,13 +358,6 @@ function renderCampaign(view, id, opts = {}) {
         const extras = document.querySelector('#campaign-extras');
         if (extras) extras.hidden = tab !== 'sync';
       },
-      onPassOn: ({ campaignId, postId }) => {
-        gamify.record('passon', { campaignId, postId });
-      },
-      // V66: completing an assist (Enscryption) unlocks the Field Journal.
-      onAssist: () => {
-        gamify.record('assist', {});
-      },
       // V43c seam: the page already removed the member locally and synced
       // the store. Republish the updated membership to the relays (V43b)
       // so every client honors the removal — the invite link stays stable
@@ -448,23 +411,6 @@ function renderCampaign(view, id, opts = {}) {
       },
     });
     if (opts.sync !== false) renderSyncPanel(campaign, { notice: opts.notice });
-    // Kindled hooks for the inline composers: one textarea per
-    // unassisted X/Bluesky post slot. Each watches its own post's text
-    // with a per-post draft id, so a kindle lands on the right post.
-    // (The old single `#campaign-composer textarea` hook is gone — the
-    // feed renders one composer slot per post now.)
-    const firstPostIds = firstPostIdsFor(store.campaigns);
-    view.querySelectorAll('[data-composer-post]').forEach((slot) => {
-      const postId = slot.dataset.composerPost;
-      const post = (campaign.posts || []).find((p) => p.id === postId);
-      const textarea = slot.querySelector('textarea');
-      if (!textarea || !post) return;
-      gamify.trackRevision(textarea, {
-        anchorText: post.text ?? '',
-        draftId: `${campaign.id}:${post.id}`,
-        firstPostIds,
-      });
-    });
   });
 }
 
@@ -498,28 +444,20 @@ function renderComposer(view, id) {
         navigate('campaign', { campaignId: id });
       },
     });
-    // Kindled: watch this draft for a flagged-then-genuinely-reworked revision.
-    if (handle && handle.textarea && target) {
-      gamify.trackRevision(handle.textarea, {
-        anchorText: target.text ?? '',
-        draftId: `${campaign.id}:${target.id}`,
-        firstPostIds: firstPostIdsFor(store.campaigns),
-      });
+    // V80p: the pre-post checklist page is gone; three inline reminders
+    // stay with the composer (the similarity meter above covers "own words").
+    const checks = document.createElement('ul');
+    checks.className = 'prepost-checks';
+    for (const t of [
+      'In your own words: the meter above warns if it reads too close to the original.',
+      'Says you know the dev or are in a ring with them (the disclosure line).',
+      'Quotes or links the original post instead of copying it.',
+    ]) {
+      const li = document.createElement('li');
+      li.textContent = t;
+      checks.appendChild(li);
     }
-    // Rest Point: the per-post pre-post checklist, persisted under
-    // cabal.v2.checklist.<id>.<postId>. The Voice Card rides along as a
-    // local reference while writing. Ready -> record("rest").
-    const checkSlot = document.createElement('section');
-    view.appendChild(checkSlot);
-    checklist.mount(checkSlot, {
-      campaignId: id,
-      postId: target ? target.id : undefined,
-      onReadyChange: (ready, info) => {
-        if (ready) {
-          gamify.record('rest', { campaignId: id, postId: info.postId });
-        }
-      },
-    });
+    view.appendChild(checks);
   });
 }
 
@@ -599,6 +537,28 @@ async function renderCampaigns(view) {
     const { graph: g, positions } = nodeViewGraph(
       { rings: merged, formats: formatsList, usage: usage || null },
     );
+    const openNode = (node) => {
+      const target = openNodeTarget(node);
+      if (!target) return;
+      if (target.view === 'campaign') {
+        window.location.hash = `#/campaign/${encodeURIComponent(target.campaignId)}`;
+      } else {
+        navigate('format', { formatId: target.formatId });
+      }
+    };
+    // V80p: Discover opens as a plain list; the node graph is the optional Map.
+    const mode = discoverList.loadView(globalThis.localStorage);
+    discoverList.mountToggle(view, {
+      view: mode,
+      onChange: (v) => { discoverList.saveView(globalThis.localStorage, v); mountIt(usage); },
+    });
+    if (mode === 'list') {
+      discoverList.mount(view, { graph: g, onOpenNode: openNode, onStartRing: () => { window.location.hash = '#/rings'; } });
+      return;
+    }
+    const mapHost = document.createElement('div');
+    mapHost.className = 'discover-map-host';
+    view.appendChild(mapHost);
     // V60: template nodes are the people who posted them — the panel roster
     // is built from the same rings as the graph, keyed by lowercase format id.
     const postersByFormat = new Map();
@@ -606,7 +566,7 @@ async function renderCampaigns(view) {
       const posters = formats.postersForFormat(f.id, merged);
       if (posters.length) postersByFormat.set(String(f.id).toLowerCase(), posters);
     }
-    nodeView.mount(view, {
+    nodeView.mount(mapHost, {
       graph: g,
       positions,
       postersByFormat,
@@ -614,16 +574,7 @@ async function renderCampaigns(view) {
       // share one radius function, or the net crowds (see verify-v52.md).
       radiusFor: (n) => graph.radiusForWeight(n.weight, n.kind),
       usageNote: usage ? usageNoteCache : null,
-      onOpenNode: (node) => {
-        const target = openNodeTarget(node);
-        if (!target) return;
-        if (target.view === 'campaign') {
-          gamify.record('discover', { campaignId: target.campaignId });
-          window.location.hash = `#/campaign/${encodeURIComponent(target.campaignId)}`;
-        } else {
-          navigate('format', { formatId: target.formatId });
-        }
-      },
+      onOpenNode: openNode,
       onStartRing: () => { window.location.hash = '#/rings'; },
       // V69: the "New post format" action only fires for rings with 2+
       // devs. Without a handler the node view falls back to
@@ -749,11 +700,9 @@ async function renderRings(view, formatId) {
 }
 
 function renderIntro(view, pageId) {
-  const pageIds = intro.introPageIds();
   const page = intro.getIntroPage(pageId) || intro.getIntroPage('intro');
   view.textContent = '';
   intro.mount(view, page.id);
-  gamify.record('page', { pageId: page.id, pageIds });
 }
 
 /**
@@ -771,100 +720,19 @@ function renderHomeExtras(view) {
   // V48: #/rings IS the home dashboard under its own route, so it gets
   // the primer link + field journal exactly like #/ does.
   if (view !== 'home' && view !== 'rings') return;
-  const journalSlot = document.createElement('div');
-  slot.appendChild(journalSlot);
-  gamify.mount(journalSlot, {
-    pageIds: intro.introPageIds(),
-    firstPostIds: firstPostIdsFor(store.campaigns),
-    // V66: the journal only renders after the user's first assist (or a
-    // real assist already in the rings) — pass the evidence through.
-    campaigns: store.campaigns,
-    me: store.me,
-  });
+  // V80p: the field journal (gamification) is gone; the slot stays for future home extras.
 }
 
-function renderTools(view) {
+function renderSettings(view) {
   view.textContent = '';
-  const header = document.createElement('header');
-  header.className = 'cabal-page-header';
-  const mainHead = document.createElement('div');
-  mainHead.className = 'cabal-page-header-main';
-  const heading = document.createElement('h2');
-  heading.textContent = 'Ring tools';
-  mainHead.appendChild(heading);
-  const explainer = document.createElement('p');
-  explainer.className = 'view-lede';
-  explainer.textContent =
-    'Optional helpers for your game\u2019s launch rings.';
-  mainHead.appendChild(explainer);
-  header.appendChild(mainHead);
-  view.appendChild(header);
-
-  const live = home.liveCampaign(store.campaigns);
-  if (live) {
-    const section = document.createElement('section');
-    const h = document.createElement('h3');
-    h.textContent = 'Announce this campaign on Discord';
-    section.appendChild(h);
-    const note = document.createElement('p');
-    note.className = 'explainer';
-    note.textContent = `For “${live.title}”. Copy this into your ring's Discord channel; the campaign link itself is shared by hand.`;
-    section.appendChild(note);
-    const pre = document.createElement('pre');
-    pre.textContent = discord.buildCampaignAnnouncement(live).content;
-    section.appendChild(pre);
-    view.appendChild(section);
-  }
-
-  for (const [title, mod] of [
-    ['Kickstarter planner', kickstarter],
-    ['Steam links', steam],
-    ['Discord #rings', discord],
-    ['Pre-post checklist', checklist],
-  ]) {
-    const section = document.createElement('section');
-    const h = document.createElement('h3');
-    h.textContent = title;
-    section.appendChild(h);
-    const mountEl = document.createElement('div');
-    section.appendChild(mountEl);
-    view.appendChild(section);
-    mod.mount(mountEl);
-  }
-
-  // V65: Theory lives in Tools/Docs now (reference, not onboarding).
-  const docsSec = document.createElement('section');
-  const docsH = document.createElement('h3');
-  docsH.textContent = 'Reference docs';
-  docsSec.appendChild(docsH);
-  const docsP = document.createElement('p');
-  docsP.className = 'view-lede';
-  docsP.innerHTML = '<a href="#/tools/theory">The theory</a> — why rings work the way they do. <a href="#/intro/how">How rings work</a>.';
-  docsSec.appendChild(docsP);
-  view.appendChild(docsSec);
-
-  // V66: the Field Journal lives here once unlocked — explicit open
-  // (forceShow) so a user who earned it can always find it.
-  const journalSec = document.createElement('section');
-  const journalH = document.createElement('h3');
-  journalH.textContent = 'Field journal';
-  journalSec.appendChild(journalH);
-  const journalMount = document.createElement('div');
-  journalSec.appendChild(journalMount);
-  view.appendChild(journalSec);
-  gamify.mount(journalMount, {
-    pageIds: intro.introPageIds(),
-    firstPostIds: firstPostIdsFor(store.campaigns),
-    campaigns: store.campaigns,
-    me: store.me,
-    forceShow: true,
+  settings.mount(view, {
+    storage: globalThis.localStorage,
+    mountRelays: (el) => nostr.mount(el, {
+      getCampaigns: () => store.campaigns,
+      me: store.me,
+      onMerged: (list) => store.saveCampaigns(mergeSyncedIntoStore(store.campaigns, list, null)),
+    }),
   });
-
-  const termsSec = document.createElement('section');
-  termsSec.className = 'tools-disclaimer';
-  termsSec.innerHTML =
-    '<h3 class="section-eyebrow">Terms &amp; disclaimer</h3><p class="view-lede">Cabal is for promoting your own games. A disclaimer states the terms; it is not a shield. <a href="#/terms">Read the full terms</a> &middot; <a href="#/intro">What Cabal is</a>.</p>';
-  view.appendChild(termsSec);
 }
 
 function renderTerms(view) {
@@ -997,8 +865,8 @@ async function route() {
     case 'format':
       await renderFormat(view, parsed.formatId);
       break;
-    case 'tools':
-      renderTools(view);
+    case 'settings':
+      renderSettings(view);
       break;
     case 'terms':
       renderTerms(view);
@@ -1065,15 +933,6 @@ function start() {
   // (first-run screen's "See a demo ring").
   renderDemoBanner();
   chrome = navChrome.mountChrome(document);
-  wireToolsMenu();
-  // Shadow Cabal backdrop (V34): fixed canvas + scrim behind the app.
-  // Mounted once, before the first route; forced dark (see index.html)
-  // keeps the canvas and the cards on the same ground.
-  try {
-    background.mount(document.body, {});
-  } catch {
-    // A failed backdrop must never take the app down.
-  }
   // Auto-updater: version.json baseline at load, 60s poll + focus/visible
   // re-checks, banner only — never a forced reload (see src/updater.mjs).
   const updateEl = document.querySelector('#update-banner');
