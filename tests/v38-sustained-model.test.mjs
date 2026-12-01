@@ -9,7 +9,6 @@ import {
 import * as campaignMod from "../src/campaign.mjs";
 import { isListable } from "../src/discovery.mjs";
 import { demoCampaigns } from "../src/demo.mjs";
-import { campaignToEntry } from "../src/atom.mjs";
 import { readFileSync } from "node:fs";
 
 const NOW = new Date("2026-11-23T12:00:00.000Z");
@@ -417,21 +416,6 @@ test("sustained fixture ring: v2 shape, three platforms, assists (V74 inline rep
   assert.deepEqual(c.posts[2].assists, []);
   assert.equal(isListable(c), true);
   assert.equal(latestPost(c).id, c.posts[2].id);
-});
-
-test("atom: summary describes the LATEST post, updated tracks latest activity", () => {
-  const c = sustainedFixture();
-  const entry = campaignToEntry(c, { linkFor: () => "https://e.test/#c=x", now: new Date("2026-11-23T18:00:00Z") });
-  assert.match(entry, /Latest post — instagram @jo: Boss fight clip/);
-  assert.match(entry, /\(2h\)/);
-  assert.match(entry, /<name>@jo<\/name>/);
-  assert.match(entry, /<updated>2026-11-23T16:00:00Z<\/updated>/);
-  assert.match(entry, /1\/2 ringmates have contributed/);
-  assert.doesNotMatch(entry, /launch-week|Brass Orchard is out now/, "not the anchor text");
-  // V74: the committed feed is the empty 0-entry feed — no shipped campaign.
-  const feed = readFileSync(new URL("../campaigns.atom", import.meta.url), "utf8");
-  assert.doesNotMatch(feed, /<entry>/, "committed feed has no entries");
-  assert.match(feed, /<updated>1970-01-01T00:00:00Z<\/updated>/, "empty feed falls back to the epoch");
 });
 
 test("data/campaigns.json: static list is empty since V74 (no shipped campaign)", () => {

@@ -20,6 +20,8 @@ export const NAV_ICONS = Object.freeze({
   network: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>',
   // Lucide: wrench
   tools: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+  // Lucide: settings (gear)
+  settings: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
   // Lucide: chevron-left
   chevronLeft: '<svg class="nav-icon nav-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>',
   // Lucide: share
@@ -34,15 +36,15 @@ export const NAV_ICONS = Object.freeze({
 
 export const NAV_TABS = Object.freeze([
   Object.freeze({ id: 'home', href: '#/', label: 'Home', icon: 'home' }),
-  Object.freeze({ id: 'discover', href: '#/campaigns', label: 'Network', icon: 'network' }),
-  Object.freeze({ id: 'tools', href: '#/tools', label: 'Tools', icon: 'tools' }),
+  Object.freeze({ id: 'discover', href: '#/campaigns', label: 'Discover', icon: 'network' }),
+  Object.freeze({ id: 'settings', href: '#/settings', label: 'Settings', icon: 'settings' }),
 ]);
 
 export const DEMO_BANNER_SHORT =
   'Demo mode — fictional rings so you can explore Cabal.';
 
 /**
- * navItemForRoute(view, opts?) -> 'home' | 'discover' | 'tools'
+ * navItemForRoute(view, opts?) -> 'home' | 'discover' | 'settings'
  * Maps a route view to its active tab. Ring/composer routes honor
  * opts.fromSection so rings reached from Network/Campaigns light the
  * Network tab, while defaulting to 'home' when omitted. Pure, tested.
@@ -56,8 +58,8 @@ export function navItemForRoute(view = '', opts = {}) {
   ) {
     return 'discover';
   }
-  if (view === 'tools' || view === 'terms') {
-    return 'tools';
+  if (view === 'settings' || view === 'tools' || view === 'terms' || view === 'intro') {
+    return 'settings';
   }
   if ((view === 'campaign' || view === 'composer') && opts?.fromSection === 'discover') {
     return 'discover';
@@ -96,7 +98,7 @@ export function backTargetForRoute(parsed, opts = {}) {
   if (view === 'campaign') {
     return {
       href: fromDiscover ? '#/campaigns' : '#/',
-      label: fromDiscover ? 'Network' : 'Home',
+      label: fromDiscover ? 'Discover' : 'Home',
       title: String(opts?.title || 'Ring'),
     };
   }
@@ -111,31 +113,30 @@ export function backTargetForRoute(parsed, opts = {}) {
   if (view === 'format') {
     return {
       href: '#/campaigns',
-      label: 'Network',
+      label: 'Discover',
       title: String(opts?.title || 'Template'),
     };
   }
   if (view === 'campaigns-new') {
     return {
       href: '#/campaigns',
-      label: 'Network',
+      label: 'Discover',
       title: 'New post format',
     };
   }
   if (view === 'intro') {
     const pageId = parsed?.pageId || 'intro';
     const page = getIntroPage(pageId);
-    const isTheory = pageId === 'theory';
     return {
-      href: isTheory ? '#/tools' : '#/',
-      label: isTheory ? 'Tools' : 'Home',
+      href: '#/settings',
+      label: 'Settings',
       title: String(opts?.title || page?.title || 'How rings work'),
     };
   }
   if (view === 'terms') {
     return {
-      href: '#/tools',
-      label: 'Tools',
+      href: '#/settings',
+      label: 'Settings',
       title: 'Terms & disclaimer',
     };
   }
@@ -175,8 +176,8 @@ function upgradeTopbarNav(doc) {
   nav.classList.add('topbar-nav');
   const map = {
     home: { icon: NAV_ICONS.home, label: 'Home' },
-    discover: { icon: NAV_ICONS.network, label: 'Network' },
-    tools: { icon: NAV_ICONS.tools, label: 'Tools' },
+    discover: { icon: NAV_ICONS.network, label: 'Discover' },
+    settings: { icon: NAV_ICONS.settings, label: 'Settings' },
   };
   nav.querySelectorAll('[data-nav]').forEach((item) => {
     const key = item.dataset.nav;

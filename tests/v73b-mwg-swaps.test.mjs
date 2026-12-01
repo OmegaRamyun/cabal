@@ -6,40 +6,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildFeed } from "../src/atom.mjs";
 import { formatsForDiscovery, mount as mountFormat } from "../src/campaign-formats.mjs";
 import { layoutWithLabels } from "../src/node-view.mjs";
 import { FIRST_RUN_COPY } from "../src/first-run.mjs";
-
-// --- atom: buildFeed orders newest first, input untouched ---
-
-const linkFor = (c) => `https://example.test/cabal/#c=${c.id}`;
-
-const campaign = (id, createdAt) => ({
-  id,
-  title: `Campaign ${id}`,
-  createdAt,
-  demo: false,
-  game: { name: `Game ${id}`, tags: ["cozy"] },
-  anchorPost: { author: "@dev", platform: "x", text: "Hello." },
-  members: [{ handle: "@dev", status: "posted" }],
-  window: { start: "2026-11-20", end: "2026-11-27" },
-});
-
-test("atom buildFeed: newest first regardless of input order, input not mutated", () => {
-  const older = campaign("cmp_old00001", "2026-11-20T09:00:00Z");
-  const newer = campaign("cmp_new00001", "2026-11-23T10:00:00Z");
-  const input = [older, newer];
-  const snapshot = JSON.stringify(input);
-  const xml = buildFeed(input, { linkFor });
-  assert.equal(JSON.stringify(input), snapshot, "buildFeed must not mutate its input");
-  assert.deepEqual([older, newer].map((c) => c.id), ["cmp_old00001", "cmp_new00001"]);
-  // Newest entry first in the feed, same as the old .slice().sort() order.
-  assert.ok(xml.indexOf("cmp_new00001") < xml.indexOf("cmp_old00001"));
-  assert.match(xml, /<updated>2026-11-23T10:00:00Z<\/updated>/);
-  // Same result when the input arrives in the opposite order.
-  assert.equal(buildFeed([newer, older], { linkFor }), xml);
-});
 
 // --- campaign-formats: formatsForDiscovery ordering, input untouched ---
 

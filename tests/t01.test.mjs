@@ -34,9 +34,10 @@ test('parseHash: campaign and composer carry the id', () => {
   });
 });
 
-test('parseHash: discover, tools, terms', () => {
+test('parseHash: discover, settings (legacy tools), terms', () => {
   assert.deepEqual(parseHash('#/discover'), { view: 'discover' });
-  assert.deepEqual(parseHash('#/tools'), { view: 'tools' });
+  assert.deepEqual(parseHash('#/settings'), { view: 'settings' });
+  assert.deepEqual(parseHash('#/tools'), { view: 'settings' }, 'V80p: old tools links land on Settings');
   assert.deepEqual(parseHash('#/terms'), { view: 'terms' });
 });
 

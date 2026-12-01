@@ -43,8 +43,10 @@ describe('V57 nav routing & wayfinding', () => {
     assert.equal(navItemForRoute('campaigns'), 'discover');
     assert.equal(navItemForRoute('campaigns-new'), 'discover');
     assert.equal(navItemForRoute('format'), 'discover');
-    assert.equal(navItemForRoute('tools'), 'tools');
-    assert.equal(navItemForRoute('terms'), 'tools');
+    // V80p: Tools is gone; settings/terms/intro (and legacy #/tools) light Settings.
+    assert.equal(navItemForRoute('settings'), 'settings');
+    assert.equal(navItemForRoute('tools'), 'settings');
+    assert.equal(navItemForRoute('terms'), 'settings');
 
     // Ring routes default to home when reached from Home (or no origin)
     assert.equal(navItemForRoute('campaign'), 'home');
@@ -68,7 +70,7 @@ describe('V57 nav routing & wayfinding', () => {
   test('backTargetForRoute returns back chevron target on detail routes, null on tabs', () => {
     assert.equal(backTargetForRoute({ view: 'home' }), null);
     assert.equal(backTargetForRoute({ view: 'campaigns' }), null);
-    assert.equal(backTargetForRoute({ view: 'tools' }), null);
+    assert.equal(backTargetForRoute({ view: 'settings' }), null);
 
     const fromHome = backTargetForRoute(
       { view: 'campaign', campaignId: 'cmp_1' },
@@ -80,21 +82,21 @@ describe('V57 nav routing & wayfinding', () => {
       { view: 'campaign', campaignId: 'cmp_1' },
       { fromSection: 'discover', title: 'ToonSouls' },
     );
-    assert.deepEqual(fromNet, { href: '#/campaigns', label: 'Network', title: 'ToonSouls' });
+    assert.deepEqual(fromNet, { href: '#/campaigns', label: 'Discover', title: 'ToonSouls' });
 
     const fmt = backTargetForRoute({ view: 'format', formatId: 'fmt_1' }, { title: 'One clip' });
-    assert.deepEqual(fmt, { href: '#/campaigns', label: 'Network', title: 'One clip' });
+    assert.deepEqual(fmt, { href: '#/campaigns', label: 'Discover', title: 'One clip' });
 
     const newTpl = backTargetForRoute({ view: 'campaigns-new' });
     assert.equal(newTpl.href, '#/campaigns');
-    assert.equal(newTpl.label, 'Network');
+    assert.equal(newTpl.label, 'Discover');
   });
 
   test('Lucide inline SVGs and tabs are present with ISC attribution', () => {
     assert.match(LUCIDE_ATTRIBUTION, /Lucide/i);
     assert.match(LUCIDE_ATTRIBUTION, /ISC/);
     assert.equal(NAV_TABS.length, 3);
-    assert.deepEqual(NAV_TABS.map((t) => t.label), ['Home', 'Network', 'Tools']);
+    assert.deepEqual(NAV_TABS.map((t) => t.label), ['Home', 'Discover', 'Settings']);
     for (const tab of NAV_TABS) {
       assert.ok(NAV_ICONS[tab.icon].startsWith('<svg '), `${tab.icon} is inline svg`);
     }
