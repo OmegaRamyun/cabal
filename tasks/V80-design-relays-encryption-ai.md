@@ -186,12 +186,12 @@ Popularity becomes posts made (d), plus engagement from (a) and (b), each labell
 | V80j | Self-reported engagement field on "I posted it" | — |
 | V80l | Per-member Steam UTM links + optional dev-posted totals | — |
 | V80m | Platform adapter layer (`src/platforms/*.mjs`) wrapping today's intents | — |
-| V80p | Simplify: cut the section 8 list, 3-place nav, merge template systems, inline composer checks, node graph as optional Map | Q7 |
+| V80p | Simplify: cut the section 8 list, 3-place nav, merge template systems, inline composer checks, node graph as optional Map | Q6 |
 | V80q | Kickstarter ring type: KS link, phases in the planner, per-member referral tags, countdown | V80n |
 | V80r | Discord webring board: linked webhooks in the encrypted ring, live-edited board message, post cards, announcement-channel setup guide | V80d |
 | V80s | Lightning donation item (`snugglymarsh731@walletofsatoshi.com`; copy, `lightning:` link, in-browser QR) | — |
 | V80t | Worker `/tags` endpoint (Steam official API → SteamSpy fallback; itch public page on tap) + tag chips on "Your game" + matchmaking/discovery use them + AGENTS.md carve-out | V80c |
-| V80u | Cabal Discord bot on the Worker: HTTP interactions, `/ring board/join/next`, `/webring add/list`, live board edits | V80c, V80r, Q9 |
+| V80u | Cabal Discord bot on the Worker: HTTP interactions, `/ring board/join/next`, `/webring add/list`, live board edits | V80c, V80r, Q7 |
 | V80n | Planner: post calendar + reminder-at-time (notifications in the installed PWA), one tap opens the platform composer | V80m |
 
 Each task follows AGENTS.md: one file set, one acceptance test, a version.json patch bump per merge.
@@ -319,5 +319,5 @@ Each task follows AGENTS.md: one file set, one acceptance test, a version.json p
 3. **Read AUTH on our relay:** require it (rings invisible even as ciphertext to outsiders), or leave reads open (simpler; encryption already hides content)?
 4. **AI providers:** start with the free-tier-friendly ones (Gemini free tier, Groq free tier), plus Anthropic/OpenAI/OpenRouter for people who already pay? The AI stays optional: with no key, nothing changes.
 5. **Template usage stays public** under encryption (needed for popularity counts). OK, or should rings be able to hide it too (they'd drop out of popularity)?
-7. **Cuts in section 8** (matchmaking now kept): approve the rest as-is?
-9. **Discord bot:** you'll create the Discord application in the developer portal once (about 2 minutes; I'll write the steps). Name and avatar "Cabal"?
+6. **Cuts in section 8** (matchmaking now kept): approve the rest as-is?
+7. **Discord bot:** you'll create the Discord application in the developer portal once (about 2 minutes; I'll write the steps). Name and avatar "Cabal"?
