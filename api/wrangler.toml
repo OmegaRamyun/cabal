@@ -1,0 +1,14 @@
+# cabal-api — NOT the relay. The relay Worker is "cabal-relay"; never use that name here.
+name = "cabal-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Discord bot storage (one key per server). Create it once:
+#   npx wrangler kv namespace create WEBRING
+# then paste the id it prints below and uncomment.
+# [[kv_namespaces]]
+# binding = "WEBRING"
+# id = "PASTE_ID_HERE"
+
+# DISCORD_PUBLIC_KEY is set as a secret, not here:
+#   npx wrangler secret put DISCORD_PUBLIC_KEY

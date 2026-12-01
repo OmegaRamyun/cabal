@@ -16,6 +16,7 @@ import { generateCampaignKey } from './nostr.mjs';
 import { NAV_ICONS } from './nav.mjs';
 import { isKickstarterUrl } from './kickstarter.mjs';
 import * as ai from './ai.mjs';
+import * as cabalApi from './api.mjs';
 
 export const STORE_KEYS = {
   game: 'cabal.v2.game',
@@ -786,6 +787,11 @@ export function mount(rootEl, ctx) {
                 <input type="url" name="kickstarter" value="${esc(existingLinks.kickstarter || '')}" placeholder="https://www.kickstarter.com/projects/..." autocomplete="off">
               </label>
             </div>
+            ${cabalApi.isOn() ? `<div class="store-tags">
+              <button type="button" class="btn-sm" id="store-tags-go">Get tags from my Steam/itch page</button>
+              <p class="muted" id="store-tags-status" aria-live="polite"></p>
+              <div class="ai-tag-chips" id="store-tags-out"></div>
+            </div>` : ''}
             <label>Link to a post (optional)
               <input type="url" name="url" placeholder="https://x.com/.../status/... or bsky.app / reddit / youtube" autocomplete="off">
             </label>
@@ -823,6 +829,45 @@ export function mount(rootEl, ctx) {
     }
 
     const form = rootEl.querySelector('#campaign-create-form');
+    // Tag chips (AI or store): tapping one adds it to the Tags field.
+    const tagChips = (out, tags) => {
+      for (const t of tags) {
+        const chip = rootEl.ownerDocument.createElement('button');
+        chip.type = 'button';
+        chip.className = 'btn-sm ai-tag-chip';
+        chip.textContent = `+ ${t}`;
+        chip.addEventListener('click', () => {
+          const input = form.querySelector('input[name="tags"]');
+          const have = parseTags(input.value);
+          if (!have.map((x) => x.toLowerCase()).includes(t.toLowerCase())) input.value = [...have, t].join(', ');
+          chip.disabled = true;
+        });
+        out.append(chip);
+      }
+    };
+    // V80t: real store tags via the cabal-api Worker (only when deployed).
+    const storeGo = rootEl.querySelector('#store-tags-go');
+    if (storeGo && form) {
+      const statusEl = rootEl.querySelector('#store-tags-status');
+      const out = rootEl.querySelector('#store-tags-out');
+      storeGo.addEventListener('click', async () => {
+        const link = form.querySelector('input[name="steam"]').value.trim() || form.querySelector('input[name="itch"]').value.trim();
+        out.textContent = '';
+        if (!link) { statusEl.textContent = 'Add your Steam or itch.io link above first.'; return; }
+        storeGo.disabled = true;
+        statusEl.textContent = 'Reading your store page…';
+        try {
+          const r = await cabalApi.storeTags(link);
+          if (!r.tags.length) { statusEl.textContent = 'That page has no tags yet.'; return; }
+          statusEl.textContent = `Tags from ${r.source === 'itch' ? 'itch.io' : 'Steam'}. Tap the ones that fit (they help matchmaking):`;
+          tagChips(out, r.tags);
+        } catch (err) {
+          statusEl.textContent = err?.message || 'Tag lookup failed. Try again.';
+        } finally {
+          storeGo.disabled = false;
+        }
+      });
+    }
     // V80h: AI tag suggestions (only with a key). Tapping a chip adds it to Tags.
     const aiGo = rootEl.querySelector('#ai-tags-go');
     if (aiGo && form) {
@@ -835,19 +880,7 @@ export function mount(rootEl, ctx) {
         try {
           const tags = await ai.suggestTags(rootEl.querySelector('#ai-tags-source').value);
           statusEl.textContent = 'AI-suggested. Tap the ones that fit:';
-          for (const t of tags) {
-            const chip = rootEl.ownerDocument.createElement('button');
-            chip.type = 'button';
-            chip.className = 'btn-sm ai-tag-chip';
-            chip.textContent = `+ ${t}`;
-            chip.addEventListener('click', () => {
-              const input = form.querySelector('input[name="tags"]');
-              const have = parseTags(input.value);
-              if (!have.map((x) => x.toLowerCase()).includes(t)) input.value = [...have, t].join(', ');
-              chip.disabled = true;
-            });
-            out.append(chip);
-          }
+          tagChips(out, tags);
         } catch (err) {
           statusEl.textContent = err?.message || 'The AI helper failed. Try again.';
         } finally {
