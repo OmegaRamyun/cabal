@@ -39,6 +39,7 @@ import * as nodeView from './src/node-view.mjs';
 import * as navChrome from './src/nav.mjs';
 import * as settings from './src/settings.mjs';
 import * as discoverList from './src/discover-list.mjs';
+import * as reminders from './src/reminders.mjs';
 import { mergeSyncedIntoStore } from './src/sync-target.mjs';
 
 const backend = createStore();
@@ -720,7 +721,8 @@ function renderHomeExtras(view) {
   // V48: #/rings IS the home dashboard under its own route, so it gets
   // the primer link + field journal exactly like #/ does.
   if (view !== 'home' && view !== 'rings') return;
-  // V80p: the field journal (gamification) is gone; the slot stays for future home extras.
+  // V80n: the next planned posts across rings.
+  reminders.mountAgenda(slot, { rings: store.campaigns });
 }
 
 function renderSettings(view) {
@@ -936,6 +938,12 @@ function start() {
   // (first-run screen's "See a demo ring").
   renderDemoBanner();
   chrome = navChrome.mountChrome(document);
+  // V80n: planner reminders while Cabal is open (toast + optional notification).
+  reminders.start({
+    getRings: () => store.campaigns,
+    toast: (msg) => navChrome.showToast(msg, { durationMs: 8000 }),
+    onOpen: (id) => { window.location.hash = `#/campaign/${encodeURIComponent(id)}`; },
+  });
   // Auto-updater: version.json baseline at load, 60s poll + focus/visible
   // re-checks, banner only — never a forced reload (see src/updater.mjs).
   const updateEl = document.querySelector('#update-banner');

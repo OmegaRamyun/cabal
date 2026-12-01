@@ -16,6 +16,7 @@ import {
   bytesToHex, hexToBytes,
 } from "./nostr-schnorr.mjs";
 import { cleanStats } from "./engagement.mjs";
+import { cleanPlan } from "./planner.mjs";
 import { memberPubkeys, ensureMemberInDoc } from "./membership.mjs";
 import { encryptPayload, maybeDecrypt, isEncrypted } from "./envelope.mjs";
 
@@ -642,6 +643,8 @@ export function applyRelayEvents(localCampaigns, events, opts = {}) {
       const localKey = c.key;
       // metadata replace (never `key`, never the posts array wholesale)
       for (const k of ["game", "title", "members", "window", "anchorPost", "demo"]) if (k in raw) c[k] = raw[k];
+      // V80n: the ring's post calendar (validated; personal "done" state stays local).
+      if (Array.isArray(raw.plan)) c.plan = cleanPlan(raw.plan);
       // V48/V58: adopt validated format ids (mapping legacy raw.formatId ->
       // first entry of formatIds and dropping the legacy key) so a ring synced
       // from a relay keeps its template links and tags future events.

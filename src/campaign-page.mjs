@@ -11,6 +11,7 @@
 import * as campaignModel from './campaign.mjs';
 import * as engagement from './engagement.mjs';
 import * as kickstarter from './kickstarter.mjs';
+import * as planner from './planner.mjs';
 import { ringSummary, resolveStore } from './home.mjs';
 import * as quoteComposer from './quote-composer.mjs';
 import * as nostrModel from './nostr.mjs';
@@ -937,6 +938,47 @@ export function mount(rootEl, ctx) {
           <ul class="tracking-links">${myLinks.map((l) => `<li><span class="tracking-label">${esc(l.label)}</span> <code class="tracking-url">${esc(l.url)}</code> <button type="button" class="btn-sm" data-copy-link="${esc(l.url)}">Copy</button></li>`).join('')}</ul>
         </section>`
       : '';
+    // V80n: the ring's post calendar. Slots sync with the ring; "I posted
+    // it" is personal (this browser). "Write it" opens the composer.
+    const plan = planner.cleanPlan(campaign.plan);
+    const doneSet = planner.loadDone(globalThis.localStorage);
+    const nowMs = Date.now();
+    const fmtWhen = (iso) => new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const suggestKs = isKs && amCreator && kickstarter.phaseFor(campaign.window).id !== 'unset' && planner.kickstarterSlots(campaign.window).length > 0;
+    const canNotify = typeof globalThis.Notification === 'function' && globalThis.Notification.permission === 'default';
+    const planRows = plan.map((slot) => {
+      const t = Date.parse(slot.at);
+      const isDone = doneSet.has(`${campaign.id}:${slot.id}`);
+      const state = isDone ? 'done' : t <= nowMs ? 'due' : 'upcoming';
+      return `<li class="plan-slot plan-${state}" data-slot-id="${esc(slot.id)}">
+          <div class="plan-when"><strong>${esc(fmtWhen(slot.at))}</strong> <span class="muted">${esc(planner.whenLabel(t, nowMs))}</span> · ${esc(platformLabel(slot.platform))}</div>
+          ${slot.note ? `<div class="plan-note">${esc(slot.note)}</div>` : ''}
+          ${alreadyMember ? `<div class="plan-actions">
+            <button type="button" class="btn-sm" data-plan-write="${esc(slot.id)}">Write it</button>
+            <button type="button" class="btn-sm" data-plan-done="${esc(slot.id)}" aria-pressed="${isDone}">${isDone ? 'Posted \u2713' : 'I posted it'}</button>
+            <button type="button" class="btn-sm" data-plan-remove="${esc(slot.id)}">Remove</button>
+          </div>` : ''}
+        </li>`;
+    }).join('');
+    const planHtml = `<section class="ring-plan" aria-label="Post plan">
+        <h3 class="section-eyebrow">Plan</h3>
+        ${plan.length ? `<ul class="plan-slots">${planRows}</ul>` : '<p class="muted">No posts planned yet. Pick times so the ring posts together, not all at once.</p>'}
+        ${alreadyMember ? `<details class="plan-add">
+            <summary>Plan a post</summary>
+            <form class="cabal-form" data-plan-add>
+              <div class="cabal-form-row">
+                <label>When<input type="datetime-local" name="at" required></label>
+                <label>Where<select name="platform">${planner.PLAN_PLATFORMS.map((p) => `<option value="${esc(p)}">${esc(platformLabel(p))}</option>`).join('')}</select></label>
+              </div>
+              <label>What it's about (optional)<input type="text" name="note" maxlength="${planner.NOTE_MAX}" placeholder="e.g. Launch day, new trailer, last 48 hours" autocomplete="off"></label>
+              <p class="form-error" data-plan-error hidden></p>
+              <div class="cabal-form-footer"><button type="submit" class="btn-sm">Add to plan</button></div>
+            </form>
+          </details>` : ''}
+        ${suggestKs ? '<button type="button" class="btn-sm" data-plan-suggest-ks>Add suggested Kickstarter posts</button>' : ''}
+        ${alreadyMember && canNotify ? '<button type="button" class="btn-sm" data-plan-notify>Turn on reminders</button>' : ''}
+        ${plan.length ? '<p class="explainer">Reminders show while Cabal is open in a tab.</p>' : ''}
+      </section>`;
     const canAdopt = canAdoptTemplate(campaign, me);
     const templateChips = runningTemplateChips(campaign, allKnownFormats(), me);
     const templatesHtml = showTemplates
@@ -999,6 +1041,7 @@ export function mount(rootEl, ctx) {
 
         ${kickstarterHtml}
         ${trackingHtml}
+        ${planHtml}
         ${templatesHtml}
 
         ${iAmRemoved ? `<p class="ring-removed-notice">${esc(REMOVED_NOTICE)}</p>` : ''}
@@ -1286,6 +1329,49 @@ export function mount(rootEl, ctx) {
         if (typeof ctx.onAssist === 'function') ctx.onAssist({ campaignId: campaign.id, postId });
         render();
       });
+    });
+
+    // V80n: planner actions.
+    const savePlan = (updated, msg) => {
+      syncCampaignToStore(store, campaign, updated);
+      campaign.plan = updated.plan;
+      if (msg) showToast(msg, { doc: rootEl.ownerDocument });
+      render();
+    };
+    const planForm = rootEl.querySelector('[data-plan-add]');
+    if (planForm) {
+      planForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const data = new FormData(planForm);
+        const atMs = Date.parse(String(data.get('at') || ''));
+        const res = planner.addSlot(campaign, {
+          at: Number.isFinite(atMs) ? new Date(atMs).toISOString() : '',
+          platform: String(data.get('platform') || 'x'),
+          note: String(data.get('note') || ''),
+        });
+        const err = planForm.querySelector('[data-plan-error]');
+        if (res.error) { err.textContent = res.error; err.hidden = false; return; }
+        savePlan(res.ring, 'Planned. Publish from Sync so the ring sees it.');
+      });
+    }
+    rootEl.querySelector('[data-plan-suggest-ks]')?.addEventListener('click', () => {
+      const { ring, added } = planner.addSuggested(campaign, planner.kickstarterSlots(campaign.window));
+      savePlan(ring, added ? `Added ${added} suggested post${added === 1 ? '' : 's'}. Publish from Sync so the ring sees them.` : 'Those times are already planned.');
+    });
+    rootEl.querySelectorAll('[data-plan-remove]').forEach((btn) => btn.addEventListener('click', () => {
+      savePlan(planner.removeSlot(campaign, btn.dataset.planRemove), 'Removed from the plan.');
+    }));
+    rootEl.querySelectorAll('[data-plan-done]').forEach((btn) => btn.addEventListener('click', () => {
+      const was = btn.getAttribute('aria-pressed') === 'true';
+      planner.setDone(globalThis.localStorage, campaign.id, btn.dataset.planDone, !was);
+      render();
+    }));
+    rootEl.querySelectorAll('[data-plan-write]').forEach((btn) => btn.addEventListener('click', () => {
+      if (typeof ctx?.navigate === 'function') ctx.navigate('composer', { campaignId: campaign.id });
+    }));
+    rootEl.querySelector('[data-plan-notify]')?.addEventListener('click', async () => {
+      try { await globalThis.Notification.requestPermission(); } catch { /* unsupported */ }
+      render();
     });
 
     // V80l: copy a tracking link.

@@ -3685,3 +3685,14 @@ body.has-ringless-cta {
 .tracking-links li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; min-width: 0; }
 .tracking-label { font-weight: 600; min-width: 6rem; }
 .tracking-url { overflow-wrap: anywhere; min-width: 0; flex: 1 1 14rem; }
+
+/* ---- V80n: planner ---- */
+.ring-plan, .home-agenda { margin-block: 1rem; }
+.plan-slots { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.5rem; }
+.plan-slot { border: 1px solid var(--cabal-hairline); border-radius: 8px; padding: 0.55rem 0.75rem; display: grid; gap: 0.3rem; min-width: 0; }
+.plan-due { border-color: var(--cabal-ember-line); }
+.plan-done { opacity: 0.6; }
+.plan-note { overflow-wrap: anywhere; }
+.plan-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.plan-add { margin-block: 0.5rem; }
+.plan-add summary { cursor: pointer; }
