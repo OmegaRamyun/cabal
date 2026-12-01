@@ -1,6 +1,6 @@
 # V80 — Design: ring relays, our own relay, encrypted rings, AI helpers
 
-Status: **proposed — waiting on Cade's sign-off.** No code in this round. Once the open questions (bottom) are answered, this splits into the build tasks listed in "Rollout".
+Status: **approved (Cade, Dec 1)**, building V80a onward per "Rollout". Answers are recorded under section 7.
 
 **Positioning (Cade, Dec 1):** Cabal replaces the grey-market Telegram/WhatsApp game-advertising rings. Those cost nothing, and neither may Cabal. Every feature must work **free, with no paid API, and on any social network**. Nothing that asks members to pay ships.
 
@@ -312,12 +312,12 @@ Each task follows AGENTS.md: one file set, one acceptance test, a version.json p
 - They're saved on the game and published with the ring, and matchmaking and discovery use them.
 - The AI setup helper (section 4) stays the fallback for pasted text from any store.
 
-## 7. Open questions for Cade
+## 7. Decisions (Cade, Dec 1)
 
-1. **Cloudflare account:** yours? Deploy needs your login. I'll write the steps, and you click through them, or run the one deploy command.
-2. **Relay domain:** a custom domain (`relay.<yours>`), or the free `*.workers.dev` address?
-3. **Read AUTH on our relay:** require it (rings invisible even as ciphertext to outsiders), or leave reads open (simpler; encryption already hides content)?
-4. **AI providers:** start with the free-tier-friendly ones (Gemini free tier, Groq free tier), plus Anthropic/OpenAI/OpenRouter for people who already pay? The AI stays optional: with no key, nothing changes.
-5. **Template usage stays public** under encryption (needed for popularity counts). OK, or should rings be able to hide it too (they'd drop out of popularity)?
-6. **Cuts in section 8** (matchmaking now kept): approve the rest as-is?
-7. **Discord bot:** you'll create the Discord application in the developer portal once (about 2 minutes; I'll write the steps). Name and avatar "Cabal"?
+1. **Cloudflare:** Cade's free Cloudflare account. Deploy steps live in `relay/README.md`; Cade runs them.
+2. **Relay address:** the free `*.workers.dev` address.
+3. **Read AUTH:** not required. Reads stay open, since encryption already hides content and open reads keep popularity counts working. Writes require AUTH.
+4. **AI:** fully optional and **off without a key**. No key means no AI buttons and no AI calls. Any provider from the table is allowed.
+5. **Template usage stays public**, so popularity counts keep working.
+6. **Section 8 cuts:** approved (matchmaking kept, node graph as optional Map).
+7. **Discord bot:** approved, named "Cabal". Cade creates the Discord application from the steps in `relay/README.md`.
