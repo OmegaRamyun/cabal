@@ -186,10 +186,12 @@ Popularity becomes posts made (d), plus engagement from (a) and (b), each labell
 | V80j | Self-reported engagement field on "I posted it" | — |
 | V80l | Per-member Steam UTM links + optional dev-posted totals | — |
 | V80m | Platform adapter layer (`src/platforms/*.mjs`) wrapping today's intents | — |
-| V80p | Simplify: cut the section 8 list, 3-place nav, merge template systems, inline composer checks | Q6, Q7 |
+| V80p | Simplify: cut the section 8 list, 3-place nav, merge template systems, inline composer checks, node graph as optional Map | Q7 |
 | V80q | Kickstarter ring type: KS link, phases in the planner, per-member referral tags, countdown | V80n |
 | V80r | Discord webring board: linked webhooks in the encrypted ring, live-edited board message, post cards, announcement-channel setup guide | V80d |
-| V80s | Lightning donation item (address, copy, `lightning:` link, in-browser QR) | Q8 |
+| V80s | Lightning donation item (`snugglymarsh731@walletofsatoshi.com`; copy, `lightning:` link, in-browser QR) | — |
+| V80t | Worker `/tags` endpoint (Steam official API → SteamSpy fallback; itch public page on tap) + tag chips on "Your game" + matchmaking/discovery use them + AGENTS.md carve-out | V80c |
+| V80u | Cabal Discord bot on the Worker: HTTP interactions, `/ring board/join/next`, `/webring add/list`, live board edits | V80c, V80r, Q9 |
 | V80n | Planner: post calendar + reminder-at-time (notifications in the installed PWA), one tap opens the platform composer | V80m |
 
 Each task follows AGENTS.md: one file set, one acceptance test, a version.json patch bump per merge.
@@ -216,16 +218,14 @@ Each task follows AGENTS.md: one file set, one acceptance test, a version.json p
 | **Pre-post checklist** page | 665 | Duplicates the composer | 3 inline checks in the composer: own words (similarity meter), disclosure line present, original attached |
 | **Field journal / gamification** (`gamify.mjs`) | 514 | Extra scorekeeping on top of the job; AGENTS.md already bans points and streaks for posting | Nothing |
 | **Animated ash/ember background** (`background.mjs`) | 673 | Pure atmosphere: CPU and battery on phones, scrim workarounds for legibility | A static CSS gradient in the same palette |
-| **Matchmaking directory** (`match.mjs`, `directory/`) | 234 + data | Only discovery imports it, over 3 example profiles; discovery's tag match already does this | Tag matching in discovery |
 | **Atom feed** (`atom.mjs`, `campaigns.atom`, generator) | 128 + script | The list it mirrors is empty, and feeds aren't how devs find rings | `data/campaigns.json` |
 | **Intro theory pages** | most of 270 | Long reference copy | One "How Cabal works" card (already the V65 onboarding card) |
 | **Two template systems** (`templates.mjs` CAMPAIGN_TEMPLATES and V45 formats) | 327 | Two words for one idea confuses everyone | One concept, **formats**: the shape a ring runs, with structure and a disclosure line |
 
-### Needs your call
+### Decided (Cade, Dec 1)
 
-- **Node graph Network view** (`node-view.mjs` 1,787 lines + vendored d3-force). It's the most distinctive screen, and the heaviest. Options:
-  - Keep it as an optional "Map" toggle, with Discover defaulting to a plain list. **Recommended:** a list is easier to scan on phones, and the map stays for people who like it.
-  - Cut it.
+- **Node graph stays as an optional "Map" view.** Discover defaults to a plain list, with a Map toggle that opens the node graph.
+- **Matchmaking stays** (`match.mjs`): "necessary at some point". It gets fed by real tags from Steam and itch (section 12) instead of hand-typed ones.
 - **Demo data:** keep, but one demo ring instead of three.
 
 ## 9. Kickstarter as a first-class ring type
@@ -262,19 +262,55 @@ Each task follows AGENTS.md: one file set, one acceptance test, a version.json p
    - Each server's `#webring` is an **announcement channel**. Servers in the webring follow each other's channels, and Discord copies posts across servers natively.
    - Discord's limits apply: 10 publishes per hour per channel, a channel follows at most 10 others, and @everyone is stripped.
    - Cabal can't press Follow for you, so it generates the setup checklist and the roster of member servers. Each admin taps Follow once.
-3. **Optional later, still free: a Cabal slash-command bot on the same Cloudflare Worker**
-   - Discord bots can run over HTTP interactions, with no always-on gateway process, which fits Workers Free.
-   - Commands like `/ring join <link>`, `/ring board`, `/ring next` inside Discord.
-   - Our bot token lives in the Worker. It's ours, not users' credentials.
-   - Ship layers 1–2 first and see if anyone asks for this.
+3. **The Cabal Discord bot (planned, Cade: "a neat idea"), on the same Cloudflare Worker as the relay, free**
+   - **How it runs:** over Discord's **HTTP interactions** (slash commands POST to the Worker), so there's no always-on gateway process and it fits Workers Free.
+   - **Commands:**
+     - `/ring board <invite link>`: posts the live ring board in this channel, then keeps it edited.
+     - `/ring join <invite link>`: replies with the join link and the ring's games (the join itself happens in Cabal, where the key stays in the URL fragment).
+     - `/ring next`: whose turn it is and the next planner slot.
+     - `/webring add` / `/webring list`: keeps the roster of servers in a webring and prints the announcement-channel follow steps.
+   - **What the bot knows:** only what a ring publishes, read from our relay. Encrypted ring content is **never** given to the bot. A board shows only what a member explicitly chooses to post to that server (the same data a webhook post would carry).
+   - **Setup:**
+     - You create the Discord application once (dev portal).
+     - The bot's public key and token are stored as Worker secrets. They're ours, not users' credentials.
+     - Servers add it with Discord's normal invite link and only the permissions it needs: send messages, use slash commands.
+   - **Layers 1–2 still ship first.** The bot replaces the webhook copy-paste for servers that install it.
 
 **Invite links that preview properly in Discord:** the ring data lives in the URL `#fragment`, which Discord's link preview never sees. So shared links show a generic card. A static Open Graph title, description and image on `index.html` makes them at least look like Cabal. Proper per-ring previews would need a server, so that's skipped.
 
 ## 11. Donations (Lightning)
 
 - A **"Support Cabal ⚡"** item in Settings and the footer.
-- **What it shows:** a Lightning address as text, a copy button, a `lightning:` link (opens a wallet if one is installed), and a QR code drawn in-browser. Static, no server, no tracking.
+- **Address:** `snugglymarsh731@walletofsatoshi.com` (Cade, Dec 1), kept in one constant so it's easy to change.
+- **What it shows:** the Lightning address as text, a copy button, a `lightning:` link (opens a wallet if one is installed), and a QR code drawn in-browser. Static, no server, no tracking.
 - **Wording:** never shown as a paywall or a nag, and optional by design, like the rest of the app.
+
+## 12. Real Steam and itch tags for matchmaking and discovery
+
+**Goal:** a member pastes their Steam or itch link and Cabal fills the game's tags, so matchmaking and "similar games" run on real store tags instead of whatever people type.
+
+**The browser can't do it alone:** Steam and itch don't allow other websites to read their pages or APIs from a browser. So the lookup runs on our **Cloudflare Worker** as a tiny endpoint:
+- **Request:** `GET /tags?url=<store link>` → `{ tags: [...], source }`.
+- **Cost:** it's stateless and cached per game for a day, which keeps it inside the free tier.
+
+**Steam, through official endpoints (no scraping):**
+- The store's own Web API returns a game's **user tags** by app id: `IStoreBrowseService/GetItems` with tag data requested, and tag names from `IStoreService/GetTagList`.
+- **Verify both live when building**, including whether a Web API key is needed (one would be ours, stored as a Worker secret).
+- If those turn out to need more than we can use, the fallback is **SteamSpy's free public API**, which returns a game's tags with vote counts. It's third-party, so it gets labelled "via SteamSpy".
+
+**itch.io, reading the public game page:**
+- itch has no public tags API. The tags are on the game's public page ("More information → Tags").
+- The Worker reads that one page **only when the member taps "Get tags"** for their own linked game.
+- That's narrower than what AGENTS.md's "no scraping" was written to stop (bulk crawling and harvesting accounts or posts). The rule gets an explicit carve-out:
+
+  > **Allowed:** reading the public tags of a game page that a member links, once per tap, through Cabal's Worker.
+  > **Still banned:** crawling, bulk collection, logged-in pages, and anything about people rather than games.
+- The parser is small and fails soft: if itch changes its page, the member just types tags as today.
+
+**Everywhere:**
+- Fetched tags show as chips the member can remove or add to.
+- They're saved on the game and published with the ring, and matchmaking and discovery use them.
+- The AI setup helper (section 4) stays the fallback for pasted text from any store.
 
 ## 7. Open questions for Cade
 
@@ -283,6 +319,5 @@ Each task follows AGENTS.md: one file set, one acceptance test, a version.json p
 3. **Read AUTH on our relay:** require it (rings invisible even as ciphertext to outsiders), or leave reads open (simpler; encryption already hides content)?
 4. **AI providers:** start with the free-tier-friendly ones (Gemini free tier, Groq free tier), plus Anthropic/OpenAI/OpenRouter for people who already pay? The AI stays optional: with no key, nothing changes.
 5. **Template usage stays public** under encryption (needed for popularity counts). OK, or should rings be able to hide it too (they'd drop out of popularity)?
-6. **Node graph:** keep as an optional "Map" toggle with a plain list as Discover's default (recommended), or cut it?
-7. **Cuts in section 8:** approve the list as-is, or mark any you want to keep?
-8. **Lightning address** for donations (e.g. `you@getalby.com` or your wallet's address)?
+7. **Cuts in section 8** (matchmaking now kept): approve the rest as-is?
+9. **Discord bot:** you'll create the Discord application in the developer portal once (about 2 minutes; I'll write the steps). Name and avatar "Cabal"?
