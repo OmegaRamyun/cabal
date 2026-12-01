@@ -19,9 +19,7 @@ is the shell; `app.js` is the hash router (home, campaign, composer,
 discover, tools, terms) plus the link intent (`#c=` decodes a campaign
 from the URL) and first-load demo seeding. Views read and write through
 V21's `src/store.mjs` (`cabal.v2.*` localStorage keys). No module touches
-another module's DOM. No AI in the app: the similarity gate is SimHash +
-word 3-grams, computed locally in the browser, no model, no download, no
-network. Demo data is fictional and flagged `demo: true` with a DEMO
+another module's DOM. The similarity gate is SimHash + word 3-grams, computed locally in the browser: no model, no download, no network. AI is optional and off by default (Cade, Dec 1): only with the user's own API key (`src/ai.mjs`), it may ASK questions (idea prompts) and SUGGEST game tags. It never writes post or quote copy and never puts text into the composer. Demo data is fictional and flagged `demo: true` with a DEMO
 badge everywhere it appears; `src/demo.mjs` seeds it on first load only.
 
 ## Versioning
@@ -55,7 +53,9 @@ change, say so in your report and stop.
   platform's own composer.
 - No quotas, ledgers, points, streaks, or rewards for posting/engaging.
 - No scraping, no browser automation, no password logins.
-- No credentials or tokens stored anywhere. Webhook URLs live in the
+- No credentials or tokens stored anywhere except the user's own browser:
+  the optional AI key (`cabal.v2.ai`) lives in localStorage only, like
+  webhook URLs; never committed, never synced to a ring. Webhook URLs live in the
   user's localStorage only, never committed.
 - No Postiz code — AGPL. Mirror its adapter *pattern* only, re-implement
   from scratch. No AGPL-licensed code in this repo, ever.

@@ -3696,3 +3696,10 @@ body.has-ringless-cta {
 .plan-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .plan-add { margin-block: 0.5rem; }
 .plan-add summary { cursor: pointer; }
+
+/* ---- V80f/g/h: AI helpers ---- */
+.quote-ideas { margin-block: 0.5rem; display: grid; gap: 0.4rem; }
+.quote-idea-list { margin: 0; padding-left: 1.2rem; }
+.ai-tags { margin-block: 0.5rem; }
+.ai-tags textarea { width: 100%; }
+.ai-tag-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }

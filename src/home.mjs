@@ -15,6 +15,7 @@ import * as campaignModel from './campaign.mjs';
 import { generateCampaignKey } from './nostr.mjs';
 import { NAV_ICONS } from './nav.mjs';
 import { isKickstarterUrl } from './kickstarter.mjs';
+import * as ai from './ai.mjs';
 
 export const STORE_KEYS = {
   game: 'cabal.v2.game',
@@ -756,6 +757,15 @@ export function mount(rootEl, ctx) {
             <label>Tags (optional, comma-separated)
               <input type="text" name="tags" value="${esc(existingTags)}" placeholder="roguelike, cozy, pixel-art" autocomplete="off">
             </label>
+            ${ai.isOn(globalThis.localStorage) ? `<details class="ai-tags">
+              <summary>Suggest tags from your store page (AI)</summary>
+              <label>Paste your Steam or itch page text
+                <textarea id="ai-tags-source" rows="4" placeholder="Description, features, store tags…"></textarea>
+              </label>
+              <button type="button" class="btn-sm" id="ai-tags-go">Suggest tags</button>
+              <p class="muted" id="ai-tags-status" aria-live="polite"></p>
+              <div class="ai-tag-chips" id="ai-tags-out"></div>
+            </details>` : ''}
             <label>Your name (optional)
               <input type="text" name="creatorName" value="${esc(existingName)}" placeholder="e.g. Wren" autocomplete="off">
             </label>
@@ -813,6 +823,38 @@ export function mount(rootEl, ctx) {
     }
 
     const form = rootEl.querySelector('#campaign-create-form');
+    // V80h: AI tag suggestions (only with a key). Tapping a chip adds it to Tags.
+    const aiGo = rootEl.querySelector('#ai-tags-go');
+    if (aiGo && form) {
+      const statusEl = rootEl.querySelector('#ai-tags-status');
+      const out = rootEl.querySelector('#ai-tags-out');
+      aiGo.addEventListener('click', async () => {
+        aiGo.disabled = true;
+        statusEl.textContent = 'Reading your store page…';
+        out.textContent = '';
+        try {
+          const tags = await ai.suggestTags(rootEl.querySelector('#ai-tags-source').value);
+          statusEl.textContent = 'AI-suggested. Tap the ones that fit:';
+          for (const t of tags) {
+            const chip = rootEl.ownerDocument.createElement('button');
+            chip.type = 'button';
+            chip.className = 'btn-sm ai-tag-chip';
+            chip.textContent = `+ ${t}`;
+            chip.addEventListener('click', () => {
+              const input = form.querySelector('input[name="tags"]');
+              const have = parseTags(input.value);
+              if (!have.map((x) => x.toLowerCase()).includes(t)) input.value = [...have, t].join(', ');
+              chip.disabled = true;
+            });
+            out.append(chip);
+          }
+        } catch (err) {
+          statusEl.textContent = err?.message || 'The AI helper failed. Try again.';
+        } finally {
+          aiGo.disabled = false;
+        }
+      });
+    }
     const urlInput = form.querySelector('input[name="url"]');
     const platformSelect = form.querySelector('select[name="platform"]');
     const handleInput = form.querySelector('input[name="handle"]');

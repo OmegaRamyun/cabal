@@ -40,6 +40,7 @@ import * as navChrome from './src/nav.mjs';
 import * as settings from './src/settings.mjs';
 import * as discoverList from './src/discover-list.mjs';
 import * as reminders from './src/reminders.mjs';
+import * as ai from './src/ai.mjs';
 import { mergeSyncedIntoStore } from './src/sync-target.mjs';
 
 const backend = createStore();
@@ -729,6 +730,7 @@ function renderSettings(view) {
   view.textContent = '';
   settings.mount(view, {
     storage: globalThis.localStorage,
+    mountAi: (el) => ai.mountSettings(el, { storage: globalThis.localStorage }),
     // All rings at once, so no single member signer: the panel falls back to
     // each ring's campaign key (V81). Same shared backup client as ring pages.
     mountRelays: (el) => nostr.mount(el, {

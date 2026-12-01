@@ -10,6 +10,7 @@
 import { gate } from './similarity.mjs';
 import { buildIntent } from './intents.mjs';
 import { initials, avatarHue } from './campaign.mjs';
+import * as ai from './ai.mjs';
 
 export const PLATFORMS = ['x', 'bluesky'];
 const LABELS = { x: 'X', bluesky: 'Bluesky' };
@@ -248,6 +249,40 @@ export function mount(rootEl, ctx = {}) {
   textarea.placeholder = 'Say it in your own words…';
   textarea.setAttribute('aria-label', 'Your quote-post draft');
   label.append(textarea);
+
+  // V80g: optional idea prompts (only with an AI key in Settings). The AI
+  // asks questions; it never writes the post or touches the textarea.
+  if (ai.isOn(ctx.storage ?? globalThis.localStorage)) {
+    const ideas = doc.createElement('div');
+    ideas.className = 'quote-ideas';
+    const ideasBtn = doc.createElement('button');
+    ideasBtn.type = 'button';
+    ideasBtn.className = 'btn-sm';
+    ideasBtn.textContent = 'Give me something to say';
+    const ideasOut = doc.createElement('div');
+    ideasOut.setAttribute('aria-live', 'polite');
+    ideasBtn.addEventListener('click', async () => {
+      ideasBtn.disabled = true;
+      ideasOut.textContent = 'Thinking of questions…';
+      try {
+        const qs = await ai.ideaQuestions(ctx.campaign, post, { storage: ctx.storage ?? globalThis.localStorage });
+        ideasOut.textContent = '';
+        const lead = doc.createElement('p');
+        lead.className = 'explainer';
+        lead.textContent = 'Answer one of these in your own words:';
+        const ul = doc.createElement('ul');
+        ul.className = 'quote-idea-list';
+        for (const q of qs) { const li = doc.createElement('li'); li.textContent = q; ul.append(li); }
+        ideasOut.append(lead, ul);
+      } catch (err) {
+        ideasOut.textContent = err?.message || 'The AI helper failed. Try again.';
+      } finally {
+        ideasBtn.disabled = false;
+      }
+    });
+    ideas.append(ideasBtn, ideasOut);
+    section.append(ideas);
+  }
   section.append(label);
 
   const warning = doc.createElement('p');
