@@ -387,7 +387,8 @@ function renderCampaign(view, id, opts = {}) {
         const campaign = list.find((c) => c.id === campaignId);
         if (!campaign) return;
         try {
-          const { relays } = nostr.loadRelays(globalThis.localStorage);
+          // V80b: publish to the ring's own relays (+ personal extras).
+          const relays = nostr.ringRelays(campaign, nostr.loadRelays(globalThis.localStorage).relays);
           const client = nostr.createRelayClient({ relays });
           const res = await nostr.publishRemoval(client, campaign, { by: store.me?.handle });
           // V76: persist the publish stamp so the membership line and the
@@ -407,7 +408,8 @@ function renderCampaign(view, id, opts = {}) {
       onTemplateAdopted: async ({ campaign: updated }) => {
         if (!updated || !nostr.hasCampaignKey(updated)) return;
         try {
-          const { relays } = nostr.loadRelays(globalThis.localStorage);
+          // V80b: publish to the ring's own relays (+ personal extras).
+          const relays = nostr.ringRelays(updated, nostr.loadRelays(globalThis.localStorage).relays);
           const client = nostr.createRelayClient({ relays });
           const res = await nostr.publishAdoption(client, updated);
           // V76: persist the publish stamp (see onMemberRemoved).
@@ -419,7 +421,8 @@ function renderCampaign(view, id, opts = {}) {
       onTemplateRemoved: async ({ campaign: updated }) => {
         if (!updated || !nostr.hasCampaignKey(updated)) return;
         try {
-          const { relays } = nostr.loadRelays(globalThis.localStorage);
+          // V80b: publish to the ring's own relays (+ personal extras).
+          const relays = nostr.ringRelays(updated, nostr.loadRelays(globalThis.localStorage).relays);
           const client = nostr.createRelayClient({ relays });
           const res = await nostr.publishAdoption(client, updated);
           // V76: persist the publish stamp (see onMemberRemoved).
@@ -540,8 +543,8 @@ let usageNoteCache = null;
 
 async function loadFormatUsage(formatIds) {
   if (usageCache) return usageCache;
-  const configured = nostr.loadRelays(globalThis.localStorage).relays;
-  const relays = configured.length ? configured : [...nostr.DEFAULT_RELAYS];
+  // V80b: every ring's relays + defaults + personal extras, so counts see the whole network.
+  const relays = nostr.relaysForCampaigns(store.campaigns, nostr.loadRelays(globalThis.localStorage).relays);
   // V48 verifier fix: the one-off client is closed in `finally` — it used
   // to leak its WebSockets for the life of the page.
   const client = nostr.createRelayClient({ relays });
@@ -668,7 +671,8 @@ async function renderFormat(view, formatId) {
       onAdopt: async (updatedRing) => {
         if (!nostr.hasCampaignKey(updatedRing)) return;
         try {
-          const { relays } = nostr.loadRelays(globalThis.localStorage);
+          // V80b: publish to the ring's own relays (+ personal extras).
+          const relays = nostr.ringRelays(updatedRing, nostr.loadRelays(globalThis.localStorage).relays);
           const client = nostr.createRelayClient({ relays });
           const res = await nostr.publishAdoption(client, updatedRing);
           // V76: persist the publish stamp (see onMemberRemoved).
@@ -881,10 +885,10 @@ async function route() {
     // panel's opt-in list is not auto-configured).
     const frag = nostr.parseCampaignLinkFragment(parsed.hash);
     if (frag) {
+      // V80b: the ring's relays travel in the link — use them first, plus
+      // the defaults and any personal extras.
       const configured = nostr.loadRelays(globalThis.localStorage).relays;
-      const relays = configured.length
-        ? configured
-        : (frag.relays.length ? frag.relays : [...nostr.DEFAULT_RELAYS]);
+      const relays = [...new Set([...frag.relays, ...nostr.DEFAULT_RELAYS, ...configured])];
       const client = nostr.createRelayClient({ relays });
       const merged = await nostr.syncCampaign(client, store.campaigns, frag.campaignId, frag.pubkey);
       let campaign = merged.campaigns.find((c) => c.id === frag.campaignId);
@@ -896,6 +900,8 @@ async function route() {
         return;
       }
       if (frag.key) campaign = { ...campaign, key: frag.key };
+      // V80b: a ring opened from a link keeps the link's relays when the doc had none.
+      if (!(Array.isArray(campaign.relays) && campaign.relays.length) && frag.relays.length) campaign = { ...campaign, relays: nostr.adoptRingRelays(campaign, frag.relays) };
       store.saveCampaigns(merged.campaigns.map((c) => (c.id === campaign.id ? campaign : c)));
       window.history.replaceState(null, '', `#/campaign/${encodeURIComponent(campaign.id)}`);
       await renderCampaign(view, campaign.id);

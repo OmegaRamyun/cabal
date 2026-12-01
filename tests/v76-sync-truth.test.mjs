@@ -135,9 +135,11 @@ test("relay client does not re-dial a dead relay inside the cooldown, retries af
 });
 
 // ---- (3) discoverability ----------------------------------------------------
-test("syncNudgeFor: setup nudge when relays unconfigured, publish nudge when configured, none when published or read-only", () => {
+test("syncNudgeFor: publish nudge for unpublished writable rings (V80b: rings bring their relays), none when published or read-only", () => {
   const fresh = mkCampaign();
-  assert.deepEqual(syncNudgeForKind(fresh, { configured: false, relays: [] }), "setup");
+  // V80b: rings carry their own relays (defaults when unset), so an unpublished
+  // writable ring always gets the publish nudge, never "set up relays".
+  assert.deepEqual(syncNudgeForKind(fresh, { configured: false, relays: [] }), "publish");
   assert.deepEqual(syncNudgeForKind(fresh, { configured: true, relays: ["wss://nos.lol"] }), "publish");
   const stamped = N.stampPublished(fresh, { id: "f".repeat(64), pubkey: N.campaignPubkey(fresh), created_at: 1763971200 });
   assert.equal(N.syncNudgeFor(stamped, { configured: true, relays: ["wss://nos.lol"] }), null);
@@ -153,7 +155,8 @@ test("syncAttention: flags unpublished writable rings, never read-only or publis
   const published = N.stampPublished(mkCampaign({ id: "cmp_pub00001" }), { id: "0".repeat(64), pubkey: "0".repeat(64), created_at: 1763971200 });
   assert.deepEqual(syncAttention([], {}), { needsAttention: false, reason: null });
   assert.deepEqual(syncAttention([readOnly], { configured: false, relays: [] }), { needsAttention: false, reason: null });
-  assert.deepEqual(syncAttention([fresh], { configured: false, relays: [] }), { needsAttention: true, reason: "relays-unconfigured" });
+  // V80b: no "relays-unconfigured" any more — the ring brings its relays.
+  assert.deepEqual(syncAttention([fresh], { configured: false, relays: [] }), { needsAttention: true, reason: "unpublished" });
   assert.deepEqual(syncAttention([fresh], { configured: true, relays: ["wss://nos.lol"] }), { needsAttention: true, reason: "unpublished" });
   assert.deepEqual(syncAttention([published], { configured: true, relays: ["wss://nos.lol"] }), { needsAttention: false, reason: null });
   assert.deepEqual(syncAttention([published, fresh], { configured: true, relays: ["wss://nos.lol"] }), { needsAttention: true, reason: "unpublished" });

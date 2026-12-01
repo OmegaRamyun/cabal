@@ -38,8 +38,8 @@ export function syncAttention(campaigns, relayInfo = {}) {
   const list = Array.isArray(campaigns) ? campaigns : [];
   const writable = list.filter(hasCampaignKey);
   if (!writable.length) return { needsAttention: false, reason: null };
-  const { configured = false, relays = [] } = relayInfo;
-  if (!configured || !relays.length) return { needsAttention: true, reason: "relays-unconfigured" };
+  // V80b: rings carry their own relays (or the defaults), so a writable ring
+  // always has somewhere to publish; only "unpublished" needs attention now.
   if (writable.some((c) => !isPublished(c))) return { needsAttention: true, reason: "unpublished" };
   return { needsAttention: false, reason: null };
 }

@@ -59,9 +59,17 @@ export const STORAGE_KEYS = Object.freeze({
 // fresh live check.) No replacement relay is named here: a Nov 24 probe from
 // this box failed every endpoint including known-good nos.lol, so the sandbox
 // cannot verify a second relay — verify one live before adding it.
+// V80c: Cabal's own relay (Nosflare on Cloudflare Workers Free, see
+// relay/README.md). Empty until Cade deploys it and the URL is live-checked;
+// then it leads DEFAULT_RELAYS. Every ring still lists other relays too, so
+// rings survive this one going down.
+export const CABAL_RELAY = "";
 export const DEFAULT_RELAYS = Object.freeze([
+  ...(CABAL_RELAY ? [CABAL_RELAY] : []),
   "wss://nos.lol",
 ]);
+/** V80b: most relays a ring carries (keeps links short and fan-out sane). */
+export const MAX_RING_RELAYS = 5;
 export const DEMOTED_RELAYS = Object.freeze(["wss://relay.damus.io"]);
 export const KNOWN_DEAD_RELAYS = Object.freeze(["wss://relay.nostr.band"]);
 
@@ -248,8 +256,10 @@ export const shortLinkReady = (campaign) => isPublished(campaign) && hasCampaign
  */
 export function syncNudgeFor(campaign, relayInfo = {}) {
   if (!campaign || !hasCampaignKey(campaign) || isPublished(campaign)) return null;
-  const { configured = false, relays = [] } = relayInfo;
-  if (!configured || !relays.length) {
+  // V80b: a ring carries its own relays (or the defaults), so it always has
+  // somewhere to publish; "setup" only remains for an explicit empty list.
+  const relays = ringRelays(campaign, relayInfo.relays ?? []);
+  if (!relays.length) {
     return {
       kind: "setup",
       text: "This ring isn't on the relays yet — use the suggested relays below, then Publish my ring so ringmates can fetch it.",
@@ -268,7 +278,9 @@ export function syncNudgeFor(campaign, relayInfo = {}) {
 export function campaignLinkFragment(campaign, relays = []) {
   const pubkey = campaignPubkey(campaign);
   if (!pubkey || !campaign?.id) throw new Error("campaignLinkFragment needs a campaign id and pubkey");
-  const naddr = naddrEncode({ identifier: `cabal:${campaign.id}`, pubkey, relays });
+  // V80b: the link carries the RING's relays (falling back to what the caller passed).
+  const linkRelays = Array.isArray(campaign.relays) && campaign.relays.length ? campaign.relays : relays;
+  const naddr = naddrEncode({ identifier: `cabal:${campaign.id}`, pubkey, relays: linkRelays });
   return hasCampaignKey(campaign) ? `#c=${naddr}&k=${campaign.key}` : `#c=${naddr}`;
 }
 
@@ -605,6 +617,11 @@ export function applyRelayEvents(localCampaigns, events, opts = {}) {
       const localKey = c.key;
       // metadata replace (never `key`, never the posts array wholesale)
       for (const k of ["game", "title", "members", "window", "anchorPost", "demo"]) if (k in raw) c[k] = raw[k];
+      // V80b: adopt the ring's relay list from the campaign doc (validated).
+      if (Array.isArray(raw.relays)) {
+        const rl = [...new Set(raw.relays.map(normalizeRelayUrl).filter(Boolean))].slice(0, MAX_RING_RELAYS);
+        if (rl.length) c.relays = rl;
+      }
       // V48/V58: adopt validated format ids (mapping legacy raw.formatId ->
       // first entry of formatIds and dropping the legacy key) so a ring synced
       // from a relay keeps its template links and tags future events.
@@ -731,6 +748,31 @@ export function loadRelays(storage) {
   if (!Array.isArray(raw)) return { configured: false, relays: [] };
   return { configured: true, relays: [...new Set(raw.map(normalizeRelayUrl).filter(Boolean))] };
 }
+/**
+ * V80b — rings follow their own relays. A ring carries `relays` (set when it
+ * is first published, carried in the invite link and the campaign doc), so
+ * every member reads and writes the SAME relays no matter what each person
+ * configured. Personal relays are added on top, never required. Rings from
+ * before V80b (no `relays`) use the defaults plus personal relays.
+ */
+export function ringRelays(campaign, personal = []) {
+  const own = Array.isArray(campaign?.relays) ? campaign.relays.map(normalizeRelayUrl).filter(Boolean) : [];
+  const base = own.length ? own : [...DEFAULT_RELAYS];
+  return [...new Set([...base, ...(personal ?? []).map(normalizeRelayUrl).filter(Boolean)])];
+}
+/** Union of ringRelays over several rings (the sync panel, discovery counts). */
+export function relaysForCampaigns(campaigns, personal = []) {
+  const all = (Array.isArray(campaigns) ? campaigns : []).flatMap((c) => ringRelays(c));
+  return [...new Set([...(all.length ? all : [...DEFAULT_RELAYS]), ...(personal ?? []).map(normalizeRelayUrl).filter(Boolean)])];
+}
+/** The relay list a ring should adopt: its own if set, else `candidates` (or the defaults). Normalized, capped. */
+export function adoptRingRelays(campaign, candidates = []) {
+  const own = Array.isArray(campaign?.relays) ? campaign.relays.map(normalizeRelayUrl).filter(Boolean) : [];
+  if (own.length) return [...new Set(own)].slice(0, MAX_RING_RELAYS);
+  const pick = (candidates ?? []).map(normalizeRelayUrl).filter(Boolean);
+  return [...new Set(pick.length ? pick : [...DEFAULT_RELAYS])].slice(0, MAX_RING_RELAYS);
+}
+
 export function saveRelays(relays, storage) {
   const list = [...new Set((relays ?? []).map(normalizeRelayUrl).filter(Boolean))];
   writeJson(storageOf(storage), STORAGE_KEYS.relays, list);
@@ -1054,6 +1096,9 @@ export async function publishCampaign(client, campaign, opts = {}) {
   if (!hasCampaignKey(campaign)) {
     throw new Error("Read-only ring — open the invite link from a member to publish.");
   }
+  // V80b: a ring records its relay list on first publish (the relays this
+  // publish goes to), so the doc and every later invite link carry it.
+  if (!(Array.isArray(campaign.relays) && campaign.relays.length)) campaign = { ...campaign, relays: adoptRingRelays(campaign, opts.relays) };
   const { key, pubkey } = campaignKeypair(campaign);
   const handle = opts.handle ?? opts.me?.handle;
   const includeCampaign = opts.includeCampaignEvent !== false;
@@ -1180,7 +1225,8 @@ export function mount(rootEl, ctx = {}) {
     return n;
   };
   const clientFor = () => {
-    const { relays } = loadRelays(ctx.storage);
+    // V80b: the rings' own relays + this person's extras.
+    const relays = relaysForCampaigns(activeCampaigns(), loadRelays(ctx.storage).relays);
     // V79: the panel's client authenticates as the ring when the active
     // campaign holds its shared key (NIP-42 AUTH; the key is never shown).
     // Per-op auth in syncCampaign/publishCampaign covers clients the
@@ -1211,6 +1257,9 @@ export function mount(rootEl, ctx = {}) {
     const { configured, relays } = loadRelays(ctx.storage);
     const s = relayStatus(configured, relays, statusMap);
     const box = el("section", { class: "nostr-relays" }, el("h3", {}, "Relays"), el("p", { class: `relay-${s.kind}` }, s.label));
+    // V80b: the ring's own relays — every member uses these, whatever they configured.
+    const ringList = activeCampaigns().length === 1 ? ringRelays(activeCampaigns()[0]) : [];
+    if (ringList.length) box.append(el("p", { class: "muted" }, `This ring syncs on: ${ringList.join(", ")}. Everyone in the ring uses the same relays; the ones below are extra, just for you.`));
     const ul = el("ul", {});
     for (const r of relays) ul.append(el("li", {}, `${r} — ${statusMap[r] ?? "not tried yet"} `, el("button", { type: "button", onclick: () => { removeRelay(r, ctx.storage); ctx.onRelaysChanged?.(); render(); } }, "Remove")));
     box.append(ul);
@@ -1246,7 +1295,8 @@ export function mount(rootEl, ctx = {}) {
 
   function actionSection() {
     const box = el("section", { class: "nostr-sync" }, el("h3", {}, "Sync"));
-    const { relays } = loadRelays(ctx.storage);
+    // V80b: rings carry their own relays, so sync works without a personal list.
+    const relays = relaysForCampaigns(activeCampaigns(), loadRelays(ctx.storage).relays);
     // Render-time state only (button disabled-ness). The handlers below
     // must NOT close over this list: it is stale the moment the composer
     // saves a post/assist after the panel mounted (V79b).
@@ -1289,7 +1339,7 @@ export function mount(rootEl, ctx = {}) {
           // pass is kept even if a later re-publish pass finds no relay.
           for (let pass = 0; pass < 3; pass++) {
             const snap = freshCampaign(publishedSnap.id) ?? publishedSnap;
-            const res = await publishCampaign(clientFor(), snap, { handle });
+            const res = await publishCampaign(clientFor(), snap, { handle, relays: relaysForCampaigns([snap], loadRelays(ctx.storage).relays) });
             for (const r of res) {
               for (const x of Object.values(r.relays)) { total++; if (x.ok) ok++; }
             }

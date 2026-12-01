@@ -84,3 +84,34 @@ test("publish with encrypt: content sealed, tags public, sync decrypts back", as
   const blind = await nostr.syncCampaign(client, [], ring.id, nostr.campaignPubkey(ring));
   assert.equal(blind.campaigns.length, 0, "without the key nothing is readable");
 });
+
+// ---- V80b: rings follow their own relays ----
+test("V80b ringRelays / relaysForCampaigns / adoptRingRelays", () => {
+  const ring = { id: "r1", relays: ["wss://a.example/", "wss://b.example"] };
+  assert.deepEqual(nostr.ringRelays(ring, ["wss://mine.example"]), ["wss://a.example", "wss://b.example", "wss://mine.example"]);
+  assert.deepEqual(nostr.ringRelays({ id: "legacy" }), [...nostr.DEFAULT_RELAYS], "legacy ring uses defaults");
+  assert.deepEqual(nostr.ringRelays({ relays: ["http://nope", "ws://evil.example"] }), [...nostr.DEFAULT_RELAYS], "invalid relays ignored");
+  assert.deepEqual(nostr.relaysForCampaigns([ring, { id: "x", relays: ["wss://b.example"] }]), ["wss://a.example", "wss://b.example"]);
+  assert.deepEqual(nostr.adoptRingRelays({}, ["wss://c.example", "wss://c.example"]), ["wss://c.example"]);
+  assert.deepEqual(nostr.adoptRingRelays(ring, ["wss://c.example"]), ["wss://a.example", "wss://b.example"], "keeps its own");
+  const many = Array.from({ length: 9 }, (_, i) => `wss://r${i}.example`);
+  assert.equal(nostr.adoptRingRelays({}, many).length, nostr.MAX_RING_RELAYS);
+});
+
+test("V80b: first publish records relays in the doc; links and syncs carry them", async () => {
+  let ring = createCampaign({
+    game: { name: "G", links: { itch: "https://g.itch.io/g" }, tags: [] }, title: "R",
+    anchorPost: { platform: "x", url: "https://x.com/g/status/1", text: "hi", author: "@g" }, creator: { name: "G", handle: "@g" }, window: null,
+  });
+  ring = { ...ring, key: nostr.generateCampaignKey().key };
+  const published = [];
+  const client = { publish: async (ev) => { published.push(ev); return { "wss://r": { ok: true } }; }, fetch: async () => published };
+  const res = await nostr.publishCampaign(client, ring, { relays: ["wss://ours.example", "wss://nos.lol"] });
+  assert.deepEqual(res.campaign.relays, ["wss://ours.example", "wss://nos.lol"], "stamped ring carries relays");
+  assert.deepEqual(JSON.parse(published[0].content).relays, ["wss://ours.example", "wss://nos.lol"], "doc carries relays");
+  const frag = nostr.parseCampaignLinkFragment(nostr.campaignLinkFragment(res.campaign, ["wss://ignored.example"]));
+  assert.deepEqual(frag.relays, ["wss://ours.example", "wss://nos.lol"], "invite link carries the ring's relays");
+  const { key: _k, relays: _r, ...bare } = ring;
+  const joined = await nostr.syncCampaign(client, [{ ...bare, key: ring.key }], ring.id, nostr.campaignPubkey(ring));
+  assert.deepEqual(joined.campaigns.find((c) => c.id === ring.id).relays, ["wss://ours.example", "wss://nos.lol"], "members adopt the ring's relays on sync");
+});
