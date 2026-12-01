@@ -186,9 +186,95 @@ Popularity becomes posts made (d), plus engagement from (a) and (b), each labell
 | V80j | Self-reported engagement field on "I posted it" | — |
 | V80l | Per-member Steam UTM links + optional dev-posted totals | — |
 | V80m | Platform adapter layer (`src/platforms/*.mjs`) wrapping today's intents | — |
+| V80p | Simplify: cut the section 8 list, 3-place nav, merge template systems, inline composer checks | Q6, Q7 |
+| V80q | Kickstarter ring type: KS link, phases in the planner, per-member referral tags, countdown | V80n |
+| V80r | Discord webring board: linked webhooks in the encrypted ring, live-edited board message, post cards, announcement-channel setup guide | V80d |
+| V80s | Lightning donation item (address, copy, `lightning:` link, in-browser QR) | Q8 |
 | V80n | Planner: post calendar + reminder-at-time (notifications in the installed PWA), one tap opens the platform composer | V80m |
 
 Each task follows AGENTS.md: one file set, one acceptance test, a version.json patch bump per merge.
+
+## 8. Simplify the app (Cade, Dec 1: "simplify… recommend things to cut… not a fan of the random calculator tools")
+
+### The core loop (keep and make it the whole app)
+
+**Your game → a ring → your turn → write it yourself → post on the platform → the ring sees it.** Plus finding rings to join.
+
+**Navigation drops to 3 places:**
+
+- **Home:** your game, your rings, whose turn it is, and the planner (section 5).
+- **Discover:** rings with similar games, plus popular rings.
+- **Settings:** relays, AI key (optional), Discord webrings (section 10), terms, donate (section 11).
+
+### Recommended cuts (≈3,000 of ~14,750 lines)
+
+| Cut | Lines | Why | What survives |
+|---|---|---|---|
+| **Tools page** (`#/tools`) | — | A drawer of unrelated utilities | Nothing as a page. The useful bits move into the ring flow (below) |
+| Kickstarter **calculator** (`expectedBackers`, `expectedRaise`, `goalCheck`, `compareCases`, presets) | ~70 of 124 | Guesswork math. Only the 32% figure is real, and it's a site-wide average, not a forecast | `buildReferralLink` / `buildTagList` move into the Kickstarter ring type (section 9) |
+| Steam **attribution-rule explainer + builder UI** | ~300 of 453 | Reference text nobody reads mid-campaign | The UTM link function, used automatically: every member's draft gets their own UTM link (section 5c) |
+| **Pre-post checklist** page | 665 | Duplicates the composer | 3 inline checks in the composer: own words (similarity meter), disclosure line present, original attached |
+| **Field journal / gamification** (`gamify.mjs`) | 514 | Extra scorekeeping on top of the job; AGENTS.md already bans points and streaks for posting | Nothing |
+| **Animated ash/ember background** (`background.mjs`) | 673 | Pure atmosphere: CPU and battery on phones, scrim workarounds for legibility | A static CSS gradient in the same palette |
+| **Matchmaking directory** (`match.mjs`, `directory/`) | 234 + data | Only discovery imports it, over 3 example profiles; discovery's tag match already does this | Tag matching in discovery |
+| **Atom feed** (`atom.mjs`, `campaigns.atom`, generator) | 128 + script | The list it mirrors is empty, and feeds aren't how devs find rings | `data/campaigns.json` |
+| **Intro theory pages** | most of 270 | Long reference copy | One "How Cabal works" card (already the V65 onboarding card) |
+| **Two template systems** (`templates.mjs` CAMPAIGN_TEMPLATES and V45 formats) | 327 | Two words for one idea confuses everyone | One concept, **formats**: the shape a ring runs, with structure and a disclosure line |
+
+### Needs your call
+
+- **Node graph Network view** (`node-view.mjs` 1,787 lines + vendored d3-force). It's the most distinctive screen, and the heaviest. Options:
+  - Keep it as an optional "Map" toggle, with Discover defaulting to a plain list. **Recommended:** a list is easier to scan on phones, and the map stays for people who like it.
+  - Cut it.
+- **Demo data:** keep, but one demo ring instead of three.
+
+## 9. Kickstarter as a first-class ring type
+
+**Game links** gain a **Kickstarter URL**, either the pre-launch page or the live campaign. It counts as a real game page for listing (`discovery.isListable`), alongside Steam/itch.
+
+**Ring type: "Kickstarter".** Pick it when starting a ring and it brings:
+
+- **Phases:**
+  - **Pre-launch:** "follow the project" pushes.
+  - **Launch day:** a planner reminder for every member at the launch hour.
+  - **Mid-campaign:** stretch goals and updates.
+  - **Last 48 hours:** the closing push.
+
+  Each phase is a planner slot (section 5) with a format suited to it.
+- **Per-member referral tags (free, real data):** each member's draft automatically uses their own Kickstarter **referral tag** link (`?ref=<tag>`, via the existing `buildReferralLink`). The creator's Kickstarter dashboard then shows pledges per member. That's first-party data, with no API, no scraping and no cost. Members who want to share totals type them into the ring, labelled "from Kickstarter dashboard".
+- **Countdown on the ring page:** days left and the next phase. Just dates, no projections.
+
+**No calculator.** Nothing predicts backers or money raised.
+
+## 10. Discord #webrings
+
+**What exists:** `discord.mjs` already posts ring announcements into a Discord channel through that channel's **incoming webhook**, sent from the browser with the URL in the user's localStorage.
+
+**What a webring is here:** a group of dev servers, each with a `#webring` channel, sharing each other's games. Three free layers, cheapest first:
+
+1. **The server's #webring board, kept up to date by Cabal**
+   - A ring can link one or more Discord webhooks: one per server in the webring.
+   - Cabal posts a **ring board message** (this week's games, whose turn it is, join links) and **edits that same message** as the ring changes. Discord lets a webhook edit its own messages, so the channel shows a live board instead of a stream of spam.
+   - New posts ("Ana posted about Starlight Salvage") go out as short cards with deep links.
+   - **Where the webhook URLs live:** inside the encrypted ring doc (section 3), so any member's Cabal can update the board.
+   - **Caveat:** a webhook URL is a write credential to that channel. It's shared only inside the ring, encrypted, and the server admin can delete and recreate it any time. The UI says so in plain words.
+2. **Cross-server webrings with Discord's own Follow button**
+   - Each server's `#webring` is an **announcement channel**. Servers in the webring follow each other's channels, and Discord copies posts across servers natively.
+   - Discord's limits apply: 10 publishes per hour per channel, a channel follows at most 10 others, and @everyone is stripped.
+   - Cabal can't press Follow for you, so it generates the setup checklist and the roster of member servers. Each admin taps Follow once.
+3. **Optional later, still free: a Cabal slash-command bot on the same Cloudflare Worker**
+   - Discord bots can run over HTTP interactions, with no always-on gateway process, which fits Workers Free.
+   - Commands like `/ring join <link>`, `/ring board`, `/ring next` inside Discord.
+   - Our bot token lives in the Worker. It's ours, not users' credentials.
+   - Ship layers 1–2 first and see if anyone asks for this.
+
+**Invite links that preview properly in Discord:** the ring data lives in the URL `#fragment`, which Discord's link preview never sees. So shared links show a generic card. A static Open Graph title, description and image on `index.html` makes them at least look like Cabal. Proper per-ring previews would need a server, so that's skipped.
+
+## 11. Donations (Lightning)
+
+- A **"Support Cabal ⚡"** item in Settings and the footer.
+- **What it shows:** a Lightning address as text, a copy button, a `lightning:` link (opens a wallet if one is installed), and a QR code drawn in-browser. Static, no server, no tracking.
+- **Wording:** never shown as a paywall or a nag, and optional by design, like the rest of the app.
 
 ## 7. Open questions for Cade
 
@@ -197,3 +283,6 @@ Each task follows AGENTS.md: one file set, one acceptance test, a version.json p
 3. **Read AUTH on our relay:** require it (rings invisible even as ciphertext to outsiders), or leave reads open (simpler; encryption already hides content)?
 4. **AI providers:** start with the free-tier-friendly ones (Gemini free tier, Groq free tier), plus Anthropic/OpenAI/OpenRouter for people who already pay? The AI stays optional: with no key, nothing changes.
 5. **Template usage stays public** under encryption (needed for popularity counts). OK, or should rings be able to hide it too (they'd drop out of popularity)?
+6. **Node graph:** keep as an optional "Map" toggle with a plain list as Discover's default (recommended), or cut it?
+7. **Cuts in section 8:** approve the list as-is, or mark any you want to keep?
+8. **Lightning address** for donations (e.g. `you@getalby.com` or your wallet's address)?
