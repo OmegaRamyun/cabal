@@ -3703,3 +3703,12 @@ body.has-ringless-cta {
 .ai-tags { margin-block: 0.5rem; }
 .ai-tags textarea { width: 100%; }
 .ai-tag-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+/* V80r — Discord webrings */
+.ring-discord { margin: 1rem 0; }
+.webring-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.webring-entry { border: 1px solid var(--cabal-hairline); border-radius: 8px; padding: 0.75rem; margin: 0.75rem 0; min-width: 0; }
+.webring-entry h4 { margin: 0 0 0.5rem; }
+.webring-rings { border: 0; padding: 0; margin: 0 0 0.5rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.webring-rings legend { padding: 0; margin-bottom: 0.25rem; }
+.webring-guide ol { padding-left: 1.25rem; }
