@@ -15,6 +15,7 @@ import {
   getPublicKey, generateSecretKey, isValidSecretKey, sign, verify, sha256,
   bytesToHex, hexToBytes,
 } from "./nostr-schnorr.mjs";
+import { cleanStats } from "./engagement.mjs";
 import { memberPubkeys, ensureMemberInDoc } from "./membership.mjs";
 import { encryptPayload, maybeDecrypt, isEncrypted } from "./envelope.mjs";
 
@@ -476,10 +477,10 @@ export function encryptionEvent(campaign, post, assist, { campaignPubkey: pkOpt,
   if (evId) tags.push(["e", evId]);
   tags.push(["a", campaignAddress(pk, campaign.id)], ["t", "cabal"], ["cabal-post", post.id]);
   for (const ft of formatTagsFor(campaign)) tags.push(ft);
-  const { handle, note, url, quoteText, status, contributedAt } = stripLocal(assist);
+  const { handle, note, url, quoteText, status, contributedAt, stats } = stripLocal(assist);
   return {
     kind: KIND_APP_RECORD, created_at: createdAt ?? nowSec(), tags,
-    content: JSON.stringify({ handle, status, contributedAt, ...(note != null && { note }), ...(url && { url }), ...(quoteText && { quoteText }) }),
+    content: JSON.stringify({ handle, status, contributedAt, ...(note != null && { note }), ...(url && { url }), ...(quoteText && { quoteText }), ...(stats && { stats }) }),
   };
 }
 
@@ -540,6 +541,9 @@ function cleanAssist(d) {
   const a = { handle, status: "contributed", contributedAt: d.contributedAt };
   if (d.url && isHttp(d.url)) a.url = d.url;
   for (const [k, max] of [["quoteText", 2000], ["note", 280]]) { const v = str(d[k], max); if (v != null) a[k] = v; }
+  // V80j: self-reported engagement numbers (validated; labelled in the UI).
+  const st = cleanStats(d.stats, null);
+  if (st) a.stats = st;
   return a;
 }
 function cleanRemovedMembers(list) {
