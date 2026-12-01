@@ -268,12 +268,16 @@ test("markPosted (deprecated wrapper): contributes on posts[0]; non-member is a 
 test("latestPost / latestActivity / postAssists", () => {
   let c = ring();
   assert.equal(latestPost(c).id, c.posts[0].id);
-  c = addPost(c, { author: "@jo", platform: "reddit", url: "https://reddit.com/r/a/comments/2/y/", createdAt: "2026-11-25T00:00:00Z" });
+  // createCampaign stamps the anchor post with the real clock, so the fixture
+  // times are relative to now (a fixed 2026-11-25 date went stale on Dec 1).
+  const later = new Date(Date.now() + 86_400_000).toISOString();
+  const latest = new Date(Date.now() + 2 * 86_400_000);
+  c = addPost(c, { author: "@jo", platform: "reddit", url: "https://reddit.com/r/a/comments/2/y/", createdAt: later });
   const second = c.posts[1];
   assert.equal(latestPost(c).id, second.id);
-  assert.equal(latestActivity(c), "2026-11-25T00:00:00Z");
-  c = markContributed(c, c.posts[0].id, "@jo", { now: new Date("2026-12-01T00:00:00Z") });
-  assert.equal(latestActivity(c), "2026-12-01T00:00:00.000Z", "an assist can be the newest activity");
+  assert.equal(latestActivity(c), later);
+  c = markContributed(c, c.posts[0].id, "@jo", { now: latest });
+  assert.equal(latestActivity(c), latest.toISOString(), "an assist can be the newest activity");
   assert.equal(latestPost(c).id, second.id, "assists do not change the latest post");
   assert.deepEqual(postAssists(undefined), []);
   assert.deepEqual(postAssists({}), []);
