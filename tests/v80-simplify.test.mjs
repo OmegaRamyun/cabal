@@ -27,6 +27,7 @@ test("donation: address, lightning URI, QR asset present", () => {
   const svg = readFileSync(new URL(`../${settings.DONATE_QR}`, import.meta.url), "utf8");
   assert.match(svg, /^<svg [^>]*aria-label="QR code for the Lightning address snugglymarsh731@walletofsatoshi\.com"/);
   assert.deepEqual(settings.SECTIONS, ["sync", "ai", "webrings", "about", "donate"]);
+  assert.equal(settings.BUY_ME_A_COFFEE, "https://buymeacoffee.com/omegaramyun");
 });
 
 test("Discover list: default view, remembered choice, sorting and wording", () => {

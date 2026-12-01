@@ -4,6 +4,7 @@
 // DOM only in mount(); every value shown is set with textContent.
 
 export const LIGHTNING_ADDRESS = "snugglymarsh731@walletofsatoshi.com";
+export const BUY_ME_A_COFFEE = "https://buymeacoffee.com/omegaramyun";
 export const DONATE_QR = "assets/donate-qr.svg"; // regenerate with scripts/donate-qr.py if the address changes
 
 /** `lightning:` URI for the donation address (opens a wallet app when one is installed). */
@@ -97,6 +98,7 @@ export function mount(rootEl, ctx = {}) {
     },
   });
   donate.append(
+    el(doc, "p", {}, el(doc, "a", { href: BUY_ME_A_COFFEE, target: "_blank", rel: "noopener noreferrer", text: "Buy me a coffee ☕" })),
     el(doc, "p", { class: "donate-row" }, addr, " ", copy, " ", status),
     el(doc, "p", {}, el(doc, "a", { href: lightningUri(), text: "Open in a Lightning wallet" })),
     el(doc, "img", { class: "donate-qr", src: DONATE_QR, width: "180", height: "180", alt: `QR code for the Lightning address ${LIGHTNING_ADDRESS}` }),
