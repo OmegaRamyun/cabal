@@ -32,6 +32,20 @@ design contract is `REDESIGN-BRIEF.md`.
   Steam UTM builder, Discord #rings bridge, pre-post checklist.
 - Terms and disclaimer, in plain language, in the app.
 
+## Live
+
+https://cabal.cadecollinson64.workers.dev, hosted on Cloudflare (free plan)
+as a static-assets Worker named `cabal` (`wrangler.jsonc`, security headers
+in `_headers`). It deploys automatically on every push to `main`.
+
+Three Workers share the Cloudflare account. Keep their names distinct:
+
+| Worker | What | Config |
+|---|---|---|
+| `cabal` | this website | `wrangler.jsonc` |
+| `cabal-api` | store tags + Discord bot | `api/wrangler.toml` |
+| `cabal-relay` | the Nostr relay (Nosflare) | not in this repo |
+
 ## Run it
 
 No build. Serve the folder and open it:

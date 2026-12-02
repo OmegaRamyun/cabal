@@ -15,7 +15,7 @@ import * as kickstarter from "./kickstarter.mjs";
 export const STORAGE_KEY = "cabal.v2.webrings";
 export const MAX_WEBRINGS = 5;
 export const BOARD_MAX_RINGS = 25; // Discord: 25 fields per embed
-export const APP_URL = "https://omegaramyun.github.io/cabal/";
+export const APP_URL = "https://cabal.cadecollinson64.workers.dev/";
 
 const clip = (s, n) => {
   const t = String(s ?? "").replace(/\s+/g, " ").trim();

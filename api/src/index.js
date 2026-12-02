@@ -7,7 +7,7 @@
 import { tagsFor } from "./tags.js";
 import { handleInteraction } from "./bot.js";
 
-export const ALLOWED_ORIGINS = ["https://omegaramyun.github.io", "http://localhost:8000", "http://127.0.0.1:8000"];
+export const ALLOWED_ORIGINS = ["https://cabal.cadecollinson64.workers.dev", "https://omegaramyun.github.io", "http://localhost:8787", "http://localhost:8000", "http://127.0.0.1:8000"];
 const TAG_CACHE_SECONDS = 6 * 3600;
 
 function cors(origin) {

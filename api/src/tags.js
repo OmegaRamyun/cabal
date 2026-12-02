@@ -9,7 +9,7 @@
 
 const STEAM_API = "https://api.steampowered.com";
 export const MAX_TAGS = 20;
-const UA = "cabal-api (+https://omegaramyun.github.io/cabal/)";
+const UA = "cabal-api (+https://cabal.cadecollinson64.workers.dev/)";
 
 export function steamAppId(url) {
   try {

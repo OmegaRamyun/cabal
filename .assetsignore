@@ -1,0 +1,20 @@
+# Files in the repo that are NOT part of the website (wrangler skips them).
+# Runtime reads: index.html, app.js, style.css, src/, vendor/, assets/,
+# data/, directory/, version.json, _headers — keep those served.
+.git
+.github
+.gitignore
+.claude
+.wrangler
+node_modules
+api
+tests
+tasks
+scripts
+schemas
+*.md
+LICENSE
+package.json
+package-lock.json
+wrangler.jsonc
+.assetsignore
