@@ -2,7 +2,7 @@
 // Empty CABAL_API = not deployed: every feature that needs it stays hidden.
 // The Worker only reads public Steam/itch store data for a link a person typed.
 
-export const CABAL_API = "https://cabal-api.cadecollinson64.workers.dev";
+export const CABAL_API = "https://cabal-api.omegaramyun.workers.dev";
 
 export const isOn = (base = CABAL_API) => /^https:\/\/[^/]+/.test(base);
 

@@ -34,7 +34,7 @@ design contract is `REDESIGN-BRIEF.md`.
 
 ## Live
 
-https://cabal.cadecollinson64.workers.dev, hosted on Cloudflare (free plan)
+https://cabal.omegaramyun.workers.dev, hosted on Cloudflare (free plan)
 as a static-assets Worker named `cabal` (`wrangler.jsonc`, security headers
 in `_headers`). It deploys automatically on every push to `main`.
 

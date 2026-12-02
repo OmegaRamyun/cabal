@@ -101,13 +101,13 @@ test("stamped campaign merges into the store by id without touching other rings"
 
 // ---- (2) relay defaults + dead-relay cooldown -------------------------------
 test("damus is demoted from the defaults; Nosflare is the rendezvous default, nos.lol the backup", () => {
-  assert.deepEqual([...N.DEFAULT_RELAYS], ["wss://cabal-relay.cadecollinson64.workers.dev"]);
+  assert.deepEqual([...N.DEFAULT_RELAYS], ["wss://cabal-relay.omegaramyun.workers.dev"]);
   assert.deepEqual([...N.BACKUP_RELAYS], ["wss://nos.lol"]);
   assert.ok(N.DEMOTED_RELAYS.includes("wss://relay.damus.io"));
   assert.ok(!N.DEFAULT_RELAYS.some((r) => N.KNOWN_DEAD_RELAYS.includes(r)));
   const st = mem();
   N.useDefaultRelays(st);
-  assert.deepEqual(N.loadRelays(st).relays, ["wss://cabal-relay.cadecollinson64.workers.dev"]);
+  assert.deepEqual(N.loadRelays(st).relays, ["wss://cabal-relay.omegaramyun.workers.dev"]);
 });
 
 class CountingFailingWS {

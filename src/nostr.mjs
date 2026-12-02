@@ -81,8 +81,25 @@ export const STORAGE_KEYS = Object.freeze({
 // is no longer a default — it is the encrypted backup (BACKUP_RELAYS), fed
 // debounced from the explicit Sync action, never per event.
 export const DEFAULT_RELAYS = Object.freeze([
-  "wss://cabal-relay.cadecollinson64.workers.dev",
+  "wss://cabal-relay.omegaramyun.workers.dev",
 ]);
+// Relays that moved. Old invite links, stored relay lists and per-ring
+// rendezvous still carry the old host; every relay URL passes through
+// renameRelayHost, so they all reach the relay at its new address.
+// Dec 2 2026: the account's workers.dev subdomain was renamed.
+export const RELAY_HOST_RENAMES = Object.freeze({
+  "cabal-relay.cadecollinson64.workers.dev": "cabal-relay.omegaramyun.workers.dev",
+});
+/** Swap a moved relay's host; anything else comes back unchanged. */
+export function renameRelayHost(u) {
+  try {
+    const url = new URL(String(u).trim());
+    const to = RELAY_HOST_RENAMES[url.hostname.toLowerCase()];
+    if (!to) return u;
+    url.hostname = to;
+    return url.href.replace(/\/$/, "");
+  } catch { return u; }
+}
 export const BACKUP_RELAYS = Object.freeze([
   "wss://nos.lol",
 ]);
@@ -311,7 +328,7 @@ export function parseCampaignLinkFragment(input) {
   if (!decoded || !decoded.identifier.startsWith("cabal:")) return null;
   const rawKey = params.get("k");
   const key = isValidCampaignKey(rawKey) ? rawKey : null;
-  return { naddr, decoded, campaignId: decoded.identifier.slice(6), pubkey: decoded.pubkey, relays: decoded.relays, key };
+  return { naddr, decoded, campaignId: decoded.identifier.slice(6), pubkey: decoded.pubkey, relays: (decoded.relays ?? []).map(renameRelayHost), key };
 }
 
 // ---------------------------------------------------------------------------
@@ -795,7 +812,7 @@ export function filtersForCampaign(campaignId, pubkey, { since, limit } = {}) {
 // ---------------------------------------------------------------------------
 export function normalizeRelayUrl(u) {
   try {
-    const url = new URL(String(u).trim());
+    const url = new URL(String(renameRelayHost(u)).trim());
     if (url.protocol !== "wss:" && url.protocol !== "ws:") return null;
     if (url.protocol === "ws:" && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) return null;
     return url.href.replace(/\/$/, "");
@@ -947,8 +964,9 @@ function ephemeralAuth() {
 // ---------------------------------------------------------------------------
 // Relay client (vanilla WebSocket; best-effort; a down relay never throws)
 // ---------------------------------------------------------------------------
-export function createRelayClient({ relays = [], WebSocketImpl = globalThis.WebSocket, timeoutMs = 6000, deadCooldownMs = 60000, onStatus, auth: authOpt = null } = {}) {
+export function createRelayClient({ relays: relaysIn = [], WebSocketImpl = globalThis.WebSocket, timeoutMs = 6000, deadCooldownMs = 60000, onStatus, auth: authOpt = null } = {}) {
   const clientAuth = normalizeAuth(authOpt);
+  const relays = [...new Set((relaysIn ?? []).map(renameRelayHost))];
   const conns = new Map();
   // V76: a relay that failed to connect (or dropped) is not re-dialled until
   // the cooldown elapses, so one dead default costs one timeout per session

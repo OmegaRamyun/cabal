@@ -46,9 +46,9 @@ test("overlap is Jaccard on normalised tags", () => {
 });
 
 test("/tags: CORS only for the Cabal app, 422 on bad links", async () => {
-  const ok = await handleTags(new Request("https://api.test/tags?url=https://store.steampowered.com/app/413150/", { headers: { origin: "https://cabal.cadecollinson64.workers.dev" } }), { fetchImpl: steamFetch, cache: null });
+  const ok = await handleTags(new Request("https://api.test/tags?url=https://store.steampowered.com/app/413150/", { headers: { origin: "https://cabal.omegaramyun.workers.dev" } }), { fetchImpl: steamFetch, cache: null });
   assert.equal(ok.status, 200);
-  assert.equal(ok.headers.get("access-control-allow-origin"), "https://cabal.cadecollinson64.workers.dev");
+  assert.equal(ok.headers.get("access-control-allow-origin"), "https://cabal.omegaramyun.workers.dev");
   const other = await handleTags(new Request("https://api.test/tags?url=https://store.steampowered.com/app/413150/", { headers: { origin: "https://evil.example" } }), { fetchImpl: steamFetch, cache: null });
   assert.equal(other.headers.get("access-control-allow-origin"), null);
   const bad = await handleTags(new Request("https://api.test/tags?url=https://example.com"), { cache: null });

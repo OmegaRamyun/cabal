@@ -1,5 +1,5 @@
 // The Cabal web app: a static-assets-only Worker (no server code).
-// Live at https://cabal.cadecollinson64.workers.dev — deploys from main via
+// Live at https://cabal.omegaramyun.workers.dev — deploys from main via
 // Workers Builds (Cloudflare dashboard → the "cabal" Worker → Settings → Build).
 // Names in this account: "cabal" (this site), "cabal-api" (api/), and
 // "cabal-relay" (the Nosflare relay). Never reuse another one's name here.
