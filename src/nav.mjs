@@ -41,7 +41,7 @@ export const NAV_TABS = Object.freeze([
 ]);
 
 export const DEMO_BANNER_SHORT =
-  'Demo mode — fictional rings so you can explore Cabal.';
+  'Demo mode. These rings are not real. Use them to try Cabal.';
 
 /**
  * navItemForRoute(view, opts?) -> 'home' | 'discover' | 'settings'

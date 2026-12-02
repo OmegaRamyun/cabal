@@ -66,10 +66,10 @@ export function saveWebrings(storage, list) {
 /** Add a webring. Returns { list, error }. */
 export function addWebring(list, { label, url }, { rand = Math.random } = {}) {
   const check = isValidWebhookUrl(url);
-  if (!check.valid) return { list, error: "That isn't a Discord webhook link. Copy it from Server Settings → Integrations → Webhooks." };
+  if (!check.valid) return { list, error: "That is not a Discord webhook link. Copy it from the channel settings: Integrations, then Webhooks." };
   if (list.length >= MAX_WEBRINGS) return { list, error: `You can save up to ${MAX_WEBRINGS} webrings.` };
   const base = webhookBase(url);
-  if (list.some((w) => w.url === base)) return { list, error: "That webhook is already saved." };
+  if (list.some((w) => w.url === base)) return { list, error: "You already saved that webhook." };
   const entry = cleanEntry({ id: newWebringId(rand), label, url: base, boardId: null, ringIds: null });
   return { list: [...list, entry], error: null };
 }
@@ -118,7 +118,7 @@ export function boardPayload(rings, { now = Date.now(), appUrl = APP_URL } = {})
     title: "Webring board",
     url: appUrl,
     description: shown.length
-      ? "Indie devs boosting each other's games. Like a game? Share it in your own words. Want in? Ask in this channel."
+      ? "Indie developers who help promote each other's games. If you like a game, share it in your own words. To join a ring, ask in this channel."
       : "No rings on the board yet.",
     fields: shown.map((r) => ringField(r, now)),
     footer: { text: `${CAMPAIGN_DISCLOSURE} Updated by hand from Cabal.` },
@@ -143,9 +143,9 @@ export function postCardPayload(ring, post) {
 }
 
 function discordError(status) {
-  if (status === 401 || status === 403 || status === 404) return "Discord rejected this webhook. It may have been deleted; make a new one and save it again.";
-  if (status === 429) return "Discord says slow down. Try again in a minute.";
-  if (status === 400) return "Discord didn't accept the message (it may be too long).";
+  if (status === 401 || status === 403 || status === 404) return "Discord refused this webhook. Someone may have deleted it. Make a new webhook and save it again.";
+  if (status === 429) return "Discord says to slow down. Wait one minute, then try again.";
+  if (status === 400) return "Discord did not accept the message. It may be too long.";
   return `Discord said HTTP ${status}.`;
 }
 
@@ -155,7 +155,7 @@ function discordError(status) {
  */
 export async function publishBoard(entry, rings, { fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
   const base = webhookBase(entry?.url);
-  if (!base) return { ok: false, boardId: null, edited: false, error: "That webhook link isn't valid." };
+  if (!base) return { ok: false, boardId: null, edited: false, error: "That webhook link is not valid." };
   const body = JSON.stringify(boardPayload(ringsFor(entry, rings), { now }));
   const headers = { "content-type": "application/json" };
   try {
@@ -171,7 +171,7 @@ export async function publishBoard(entry, rings, { fetchImpl = globalThis.fetch,
     const id = typeof j?.id === "string" && /^\d{5,25}$/.test(j.id) ? j.id : null;
     return { ok: true, boardId: id, edited: false, error: null };
   } catch {
-    return { ok: false, boardId: entry.boardId ?? null, edited: false, error: "Couldn't reach Discord. Check your connection." };
+    return { ok: false, boardId: entry.boardId ?? null, edited: false, error: "Cabal cannot connect to Discord. Check your connection." };
   }
 }
 
@@ -190,17 +190,17 @@ export async function sendCard(entry, ring, post, { fetchImpl = globalThis.fetch
 export async function updateBoard(storage, entryId, rings, opts = {}) {
   const list = loadWebrings(storage);
   const entry = list.find((w) => w.id === entryId);
-  if (!entry) return { ok: false, error: "That webring isn't saved any more." };
+  if (!entry) return { ok: false, error: "That webring is not saved anymore." };
   const res = await publishBoard(entry, rings, opts);
   if (res.ok && res.boardId !== entry.boardId) saveWebrings(storage, list.map((w) => (w.id === entryId ? { ...w, boardId: res.boardId } : w)));
   return res;
 }
 
 export const SETUP_STEPS = Object.freeze([
-  "In your Discord server, make a #webring channel (or use one you have).",
-  "Channel settings → Integrations → Webhooks → New Webhook. Name it Cabal, then Copy Webhook URL.",
-  "Paste it below. Then tap Post board: Cabal posts the board once and edits that same message on every update.",
-  "Optional: make #webring an Announcement channel, so other servers can Follow it and get the board too.",
+  "In your Discord server, make a #webring channel, or use a channel you already have.",
+  "Open the channel settings. Go to Integrations, then Webhooks, then New Webhook. Name it Cabal. Tap Copy Webhook URL.",
+  "Paste the link below and tap Save webring. Then tap Post board. Cabal posts the board once. After that, it changes the same message each time you tap Update board.",
+  "Optional: make #webring an Announcement channel. Then other servers can follow it and see the board too.",
 ]);
 
 /** Settings → Discord webrings. */
@@ -228,7 +228,7 @@ export function mountSettings(rootEl, { storage = globalThis.localStorage, getRi
     const list = loadWebrings(storage);
     const rings = (getRings() ?? []).filter((r) => r && !r.demo);
     for (const w of list) {
-      const status = el("p", { class: "muted", "aria-live": "polite", text: flash?.id === w.id ? flash.text : (w.boardId ? "Board posted. Update it any time." : "Board not posted yet.") });
+      const status = el("p", { class: "muted", "aria-live": "polite", text: flash?.id === w.id ? flash.text : (w.boardId ? "The board is posted. You can update it at any time." : "The board is not posted yet.") });
       const picks = el("fieldset", { class: "webring-rings" }, el("legend", { text: "Rings on this board" }));
       const allBox = el("input", { type: "checkbox" });
       allBox.checked = w.ringIds === null;
@@ -243,7 +243,7 @@ export function mountSettings(rootEl, { storage = globalThis.localStorage, getRi
       const persistPicks = () => {
         const ringIds = allBox.checked ? null : boxes.filter((b) => b.checked).map((b) => b.value);
         saveWebrings(storage, loadWebrings(storage).map((x) => (x.id === w.id ? { ...x, ringIds } : x)));
-        render({ id: w.id, text: "Saved. Tap Update board to show it in Discord." });
+        render({ id: w.id, text: "Saved. Tap Update board to show the change in Discord." });
       };
       allBox.addEventListener("change", persistPicks);
       boxes.forEach((b) => b.addEventListener("change", persistPicks));
@@ -274,12 +274,12 @@ export function mountSettings(rootEl, { storage = globalThis.localStorage, getRi
         e.preventDefault();
         const res = addWebring(loadWebrings(storage), { label: label.value, url: url.value });
         if (res.error) { err.textContent = res.error; return; }
-        if (!saveWebrings(storage, res.list)) { err.textContent = "This browser wouldn't save it (storage blocked)."; return; }
+        if (!saveWebrings(storage, res.list)) { err.textContent = "This browser did not save it. It blocks storage for this site."; return; }
         render();
       });
       wrap.append(form);
     }
-    wrap.append(el("p", { class: "explainer", text: "Webhook links stay in this browser. Anyone with the link can post in that channel, so don't share it." }));
+    wrap.append(el("p", { class: "explainer", text: "Webhook links stay in this browser. Anyone with the link can post in that channel. Do not share it." }));
     rootEl.append(wrap);
   };
   render();

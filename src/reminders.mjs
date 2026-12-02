@@ -34,7 +34,7 @@ export function start({ getRings, storage = globalThis.localStorage, toast, onOp
     for (const { ring, slot } of due) {
       fired.add(`${ring.id}:${slot.id}`);
       const title = `Time to post: ${ring.title || ring.game?.name || "your ring"}`;
-      const body = slot.note || "Your ring planned a post now.";
+      const body = slot.note || "Your ring planned a post for now.";
       toast?.(`${title} — ${body}`);
       try {
         if (typeof Notification === "function" && Notification.permission === "granted") {

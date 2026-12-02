@@ -106,7 +106,15 @@ export const BACKUP_RELAYS = Object.freeze([
 export const DEMOTED_RELAYS = Object.freeze(["wss://relay.damus.io"]);
 export const KNOWN_DEAD_RELAYS = Object.freeze(["wss://relay.nostr.band"]);
 
-export const PRIVACY_LINE = "Ring contents are encrypted — a public relay sees only ciphertext, your ring's public key, timestamps, and tags. Anything published still can't be reliably deleted.";
+export const PRIVACY_LINE = "The relay keeps your ring in encrypted form. It cannot read your posts. It can see when a ring changes. You cannot fully delete a ring from a relay.";
+
+/** Plain name for a relay: the Cabal Relay and the backup get names, others show their address. */
+export function relayLabel(url) {
+  const u = normalizeRelayUrl(url) ?? String(url ?? "");
+  if (DEFAULT_RELAYS.map(normalizeRelayUrl).includes(u)) return "Cabal Relay (default)";
+  if (BACKUP_RELAYS.map(normalizeRelayUrl).includes(u)) return "nos.lol (backup)";
+  return u;
+}
 
 export const COPY = Object.freeze({
   privacy: PRIVACY_LINE,
@@ -293,12 +301,12 @@ export function syncNudgeFor(campaign, relayInfo = {}) {
   if (!configured || !relays.length) {
     return {
       kind: "setup",
-      text: "This ring isn't on the relays yet — use the suggested relays below, then Publish my ring so ringmates can fetch it.",
+      text: "This ring is not on the relay yet. Cabal uploads it when you open the ring. If this message stays, tap Upload my ring.",
     };
   }
   return {
     kind: "publish",
-    text: "This ring hasn't been published yet — tap Publish my ring so ringmates can fetch it from the relays.",
+    text: "This ring is not on the relay yet. Cabal is uploading it. If this message stays, tap Upload my ring.",
   };
 }
 
@@ -890,7 +898,7 @@ export function saveRelays(relays, storage) {
 }
 export const addRelay = (url, storage) => {
   const u = normalizeRelayUrl(url);
-  if (!u) return { ok: false, error: "Relay addresses start with wss://" };
+  if (!u) return { ok: false, error: "A relay address starts with wss://." };
   return { ok: true, relays: saveRelays([...loadRelays(storage).relays, u], storage) };
 };
 export const removeRelay = (url, storage) => saveRelays(loadRelays(storage).relays.filter((r) => r !== url), storage);
@@ -1226,13 +1234,14 @@ export function createRelayClient({ relays: relaysIn = [], WebSocketImpl = globa
 
 /** Honest one-line status: "never configured" | "unreachable" | "connected (n of m)" | "not tried yet". */
 export function relayStatus(configured, relays, statusMap) {
-  if (!configured || !relays.length) return { label: "Never configured", kind: "none" };
+  if (!configured) return { label: "Not set up yet. Cabal turns on the Cabal Relay when you open a ring.", kind: "none" };
+  if (!relays.length) return { label: "Sync is off. You removed all relays. Your rings stay in this browser only.", kind: "none" };
   const vals = relays.map((r) => statusMap?.[r]);
   const up = vals.filter((v) => v === "connected").length;
-  if (up) return { label: `Connected to ${up} of ${relays.length}`, kind: "ok" };
-  if (vals.every((v) => v === "unreachable")) return { label: "Relays unreachable — your ring still works from this browser", kind: "down" };
+  if (up) return { label: relays.length === 1 ? "Connected." : `Connected to ${up} of ${relays.length} relays.`, kind: "ok" };
+  if (vals.every((v) => v === "unreachable")) return { label: "Cannot connect. Your rings still work in this browser.", kind: "down" };
   if (vals.some((v) => v === "connecting")) return { label: "Connecting…", kind: "wait" };
-  return { label: "Not tried yet", kind: "idle" };
+  return { label: "Not checked yet.", kind: "idle" };
 }
 
 /**
@@ -1659,22 +1668,29 @@ export function mount(rootEl, ctx = {}) {
   function relaySection() {
     const { configured, relays } = loadRelays(ctx.storage);
     const s = relayStatus(configured, relays, statusMap);
-    const box = el("section", { class: "nostr-relays" }, el("h3", {}, "Relays"), el("p", { class: `relay-${s.kind}` }, s.label));
+    const STATUS_WORDS = { connected: "connected", connecting: "connecting\u2026", unreachable: "cannot connect" };
+    const box = el("section", { class: "nostr-relays" }, el("h3", {}, "Relay"),
+      el("p", {}, "Cabal syncs your rings through the Cabal Relay. It is a small server that runs on Cloudflare. It is on by default, so you do not need to set anything up."),
+      el("p", { class: `relay-${s.kind}` }, s.label));
     const ul = el("ul", {});
-    for (const r of relays) ul.append(el("li", {}, `${r} — ${statusMap[r] ?? "not tried yet"} `, el("button", { type: "button", onclick: () => { removeRelay(r, ctx.storage); ctx.onRelaysChanged?.(); render(); } }, "Remove")));
+    for (const r of relays) ul.append(el("li", {}, `${relayLabel(r)}: ${STATUS_WORDS[statusMap[r]] ?? "not checked yet"} `, el("button", { type: "button", onclick: () => { removeRelay(r, ctx.storage); ctx.onRelaysChanged?.(); render(); } }, "Remove")));
     box.append(ul);
-    if (!configured) box.append(el("button", { type: "button", onclick: () => { useDefaultRelays(ctx.storage); ctx.onRelaysChanged?.(); render(); } }, "Use the suggested relays"));
-    const inp = el("input", { type: "text", placeholder: "wss://relay.example.com" });
+    if (!configured || !relays.length) box.append(el("button", { type: "button", onclick: () => { useDefaultRelays(ctx.storage); ctx.onRelaysChanged?.(); render(); } }, "Turn on the Cabal Relay"));
+    const inp = el("input", { type: "text", placeholder: "wss://relay.example.com", "aria-label": "Relay address" });
     const err = el("p", { class: "warn" });
-    box.append(inp, el("button", { type: "button", onclick: () => { const r = addRelay(inp.value, ctx.storage); if (!r.ok) err.textContent = r.error; else { ctx.onRelaysChanged?.(); render(); } } }, "Add relay"), err);
+    const adv = el("details", { class: "nostr-advanced" }, el("summary", {}, "Other relays (advanced)"),
+      el("p", { class: "muted" }, "The Cabal Relay uses Nostr, an open system that many relays share. You can add another Nostr relay as an extra copy. Most people do not need this. Everyone in a ring must use a relay in common, or they cannot see each other's posts."),
+      el("p", { class: "muted" }, "Cabal also keeps a backup copy of each ring on nos.lol, a public Nostr relay. The backup is encrypted too."),
+      inp, el("button", { type: "button", onclick: () => { const r = addRelay(inp.value, ctx.storage); if (!r.ok) err.textContent = r.error; else { ctx.onRelaysChanged?.(); render(); } } }, "Add relay"), err);
+    box.append(adv);
     return box;
   }
 
   function membershipSection() {
     const camps = activeCampaigns();
-    const box = el("section", { class: "nostr-membership" }, el("h3", {}, "Ring sync & membership"));
+    const box = el("section", { class: "nostr-membership" }, el("h3", {}, "Your rings"));
     if (!camps.length) {
-      box.append(el("p", { class: "muted" }, "No rings loaded yet."));
+      box.append(el("p", { class: "muted" }, "You have no rings yet."));
       return box;
     }
     const ul = el("ul", {});
@@ -1683,18 +1699,19 @@ export function mount(rootEl, ctx = {}) {
       const writable = hasCampaignKey(c);
       const removed = Array.isArray(c.removedMembers) ? c.removedMembers : [];
       const meRemoved = myHandle && removed.some((r) => handleKey(r.handle) === handleKey(myHandle));
-      const access = meRemoved ? "removed (read-only)" : (writable ? "write access via invite link" : "read-only");
-      const pubState = c.nostr?.createdAt ? `last synced ${new Date(c.nostr.createdAt * 1000).toISOString()}` : "not published yet";
-      const memberHandles = (c.members ?? []).map((m) => m.handle).filter(Boolean).join(", ") || "none";
-      const removedText = removed.length ? `. Removed: ${removed.map((r) => r.handle).join(", ")}` : "";
-      ul.append(el("li", {}, `${c.title || c.id} — ${access}; ${pubState}. Members: ${memberHandles}${removedText}`));
+      const access = meRemoved ? "You were removed. You can only read." : (writable ? "You can post." : "You can only read.");
+      const pubState = c.nostr?.createdAt ? `Last upload: ${new Date(c.nostr.createdAt * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.` : "Not on the relay yet.";
+      const memberHandles = (c.members ?? []).map((m) => m.handle).filter(Boolean).join(", ") || "none yet";
+      const removedText = removed.length ? ` Removed: ${removed.map((r) => r.handle).join(", ")}.` : "";
+      ul.append(el("li", {}, `${c.title || c.id}: ${access} ${pubState} Members: ${memberHandles}.${removedText}`));
     }
     box.append(ul);
     return box;
   }
 
   function actionSection() {
-    const box = el("section", { class: "nostr-sync" }, el("h3", {}, "Sync"));
+    const box = el("section", { class: "nostr-sync" }, el("h3", {}, "Sync now"),
+      el("p", { class: "muted" }, "Cabal syncs by itself every 5 minutes while it is open. Use these buttons if you do not want to wait."));
     const { relays } = loadRelays(ctx.storage);
     // Render-time state only (button disabled-ness). The handlers below
     // must NOT close over this list: it is stale the moment the composer
@@ -1702,7 +1719,7 @@ export function mount(rootEl, ctx = {}) {
     const camps = activeCampaigns();
     const canPublish = relays.length > 0 && camps.some(hasCampaignKey);
     box.append(el("button", { type: "button", ...(relays.length ? {} : { disabled: "" }), onclick: async () => {
-      message = "Syncing…"; render();
+      message = "Getting updates…"; render();
       const client = clientFor();
       try {
         // V79b: seed the merge base from a fresh read at click time, not
@@ -1713,12 +1730,12 @@ export function mount(rootEl, ctx = {}) {
         // V81: explicit Sync also flushes the debounced nos.lol backup.
         if (ctx.backupClient) await flushBackupPublishes(ctx.backupClient, ctx.backupAuth ? { auth: ctx.backupAuth } : (ctx.memberSigner ? { auth: ctx.memberSigner } : {}));
         ctx.onMerged?.(list);
-        message = `Synced. ${n} update${n === 1 ? "" : "s"} merged. Your local ring is never overwritten by older data.`;
-      } catch { message = "Couldn't reach the relays. Your ring still works from this browser."; }
+        message = n ? `Done. ${n} update${n === 1 ? "" : "s"} added. Older data never replaces your newer changes.` : "Done. Nothing new.";
+      } catch { message = "Cannot connect to the relay. Your rings still work in this browser. Try again later."; }
       render();
-    } }, "Fetch updates"));
+    } }, "Get updates"));
     box.append(el("button", { type: "button", ...(canPublish ? {} : { disabled: "" }), onclick: async () => {
-      message = "Publishing…"; render();
+      message = "Uploading…"; render();
       try {
         const handle = ctx.me?.handle;
         let ok = 0, total = 0;
@@ -1775,10 +1792,10 @@ export function mount(rootEl, ctx = {}) {
           }
         }
         if (stamped.length) ctx.onMerged?.(stamped);
-        message = `Published to relays: ${ok} of ${total} accepted. It is public, and it can't be reliably deleted.`;
-      } catch (e) { message = String(e?.message ?? "Publishing failed."); }
+        message = ok ? `Uploaded. ${ok} of ${total} relay${total === 1 ? "" : "s"} accepted it. The ring is encrypted. You cannot fully delete it from a relay.` : "No relay accepted the upload. Try again later.";
+      } catch (e) { message = String(e?.message ?? "The upload failed. Try again later."); }
       render();
-    } }, "Publish my ring"));
+    } }, "Upload my ring"));
     box.append(el("p", { class: "muted", role: "status" }, message));
     return box;
   }
@@ -1788,7 +1805,7 @@ export function mount(rootEl, ctx = {}) {
     // so sync is discoverable the moment the panel opens instead of hiding
     // behind the collapsed "Advanced" shell.
     const nudge = syncNudgeFor(ctx.campaign ?? activeCampaigns()[0], loadRelays(ctx.storage));
-    const panel = el("div", { class: "nostr-panel" }, el("h2", {}, "Sync (Nostr)"), el("p", { class: "privacy" }, PRIVACY_LINE));
+    const panel = el("div", { class: "nostr-panel" }, el("h2", {}, "Sync"), el("p", { class: "privacy" }, PRIVACY_LINE));
     if (nudge) panel.append(el("p", { class: "sync-nudge", role: "status" }, nudge.text));
     // V81: one-shot adoption notice, threaded by the coordinator from the
     // #c= join handler via ctx.adoptionNotice ("Added wss://… from this

@@ -48,7 +48,7 @@ test("tag suggestions parse and clean", () => {
 
 test("complete: OpenAI-style and Anthropic calls, plain-English errors", async () => {
   const s = mem();
-  await assert.rejects(A.complete("hi", { storage: s }), /Add an AI key/);
+  await assert.rejects(A.complete("hi", { storage: s }), /add an AI key/);
   A.saveAi(s, { provider: "groq", key: "gk" });
   let seen;
   const ok = async (url, init) => { seen = { url, init }; return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: "What?" } }] }) }; };
@@ -62,6 +62,6 @@ test("complete: OpenAI-style and Anthropic calls, plain-English errors", async (
   const bad = async () => ({ ok: false, status: 401, text: async () => JSON.stringify({ error: { message: "invalid key" } }) });
   await assert.rejects(A.complete("hi", { storage: s, fetchImpl: bad }), /HTTP 401: invalid key\. Check the API key/);
   const down = async () => { throw new TypeError("Failed to fetch"); };
-  await assert.rejects(A.complete("hi", { storage: s, fetchImpl: down }), /Couldn't reach Anthropic/);
+  await assert.rejects(A.complete("hi", { storage: s, fetchImpl: down }), /cannot connect to Anthropic/);
   await assert.rejects(A.suggestTags("too short", { storage: s, fetchImpl: ok }), /Paste more/);
 });

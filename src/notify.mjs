@@ -139,7 +139,7 @@ export function mountSettings(rootEl, { storage = globalThis.localStorage } = {}
     box.type = "checkbox"; box.checked = s.on; box.name = "notify-on";
     box.addEventListener("change", () => { saveSettings(storage, { on: box.checked }); render(); });
     const label = doc.createElement("label");
-    label.append(box, " Tell me about new posts in my rings, and when someone shares my post");
+    label.append(box, " Tell me when someone posts in my rings or shares my post");
     rootEl.append(label);
     const status = doc.createElement("p");
     status.className = "muted";
@@ -152,12 +152,12 @@ export function mountSettings(rootEl, { storage = globalThis.localStorage } = {}
       rootEl.append(btn);
     }
     status.textContent = !s.on ? "Off."
-      : perm === "granted" ? "On. In-app while you're here; a system notification when Cabal is in another tab."
-      : perm === "denied" ? "On, in-app only. Your browser blocks system notifications for this site."
-      : "On, in-app only.";
+      : perm === "granted" ? "On. You see a message in Cabal. If Cabal is in another tab, you also get a system notification."
+      : perm === "denied" ? "On. You see messages in Cabal only. Your browser blocks system notifications for this site."
+      : "On. You see messages in Cabal only.";
     const note = doc.createElement("p");
     note.className = "explainer";
-    note.textContent = "Cabal checks your synced rings every 5 minutes while it's open in a tab. Nothing is checked once you close it.";
+    note.textContent = "Cabal checks your rings every 5 minutes while it is open in a tab. When you close Cabal, it stops checking.";
     rootEl.append(status, note);
   };
   render();

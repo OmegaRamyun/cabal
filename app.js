@@ -318,7 +318,7 @@ function renderSyncPanel(campaign, { notice } = {}) {
   details.className = 'ring-sync-sheet';
   const summary = document.createElement('summary');
   summary.className = 'ring-sync-summary';
-  summary.innerHTML = '<span>Relay sync settings (Nostr)</span><span class="relay-status-chip">Advanced</span>';
+  summary.innerHTML = '<span>Sync settings</span><span class="relay-status-chip">Advanced</span>';
   const body = document.createElement('div');
   body.className = 'ring-sync-body';
   details.append(summary, body);
@@ -331,7 +331,7 @@ function renderSyncPanel(campaign, { notice } = {}) {
   if (nudge) {
     details.open = true;
     const chip = summary.querySelector('.relay-status-chip');
-    if (chip) chip.textContent = nudge.kind === 'setup' ? 'Sync not set up' : 'Not published yet';
+    if (chip) chip.textContent = nudge.kind === 'setup' ? 'Sync not set up' : 'Not uploaded yet';
   }
   // V81: member-key NIP-42 signer for this ring, built from the browser's
   // member keypair (cabal.v2.memberKeys). Read-only rings have none — the
@@ -835,7 +835,7 @@ async function route() {
       const merged = await nostr.syncCampaign(client, store.campaigns, frag.campaignId, frag.pubkey, frag.key ? { auth: frag.key } : {});
       let campaign = merged.campaigns.find((c) => c.id === frag.campaignId);
       if (!campaign) {
-        view.innerHTML = '<p class="form-error">Couldn\'t reach the relays to open this ring. Check your connection and try again — or ask a member for the full campaign link (it works offline).</p>';
+        view.innerHTML = '<p class="form-error">Cabal cannot get this ring from the relay. Check your connection and try again. If it still fails, ask the person who invited you to open the ring once, then send the link again.</p>';
         const holder = document.createElement('div');
         view.appendChild(holder);
         home.mount(holder, { store, navigate });
@@ -870,9 +870,7 @@ async function route() {
       const { added } = nostr.adoptLinkRelays(globalThis.localStorage, frag.relays, answered);
       if (added.length) {
         nostr.setRendezvousRelays(globalThis.localStorage, frag.campaignId, added);
-        notice = added.length === 1
-          ? `Added ${added[0]} from this invite — remove it anytime in Relays.`
-          : `Added ${added.join(", ")} from this invite — remove it anytime in Relays.`;
+        notice = `This invite added ${added.map(nostr.relayLabel).join(", ")} to your relays. You can remove it in Sync settings.`;
       }
       store.saveCampaigns(merged.campaigns.map((c) => (c.id === campaign.id ? campaign : c)));
       window.history.replaceState(null, '', `#/campaign/${encodeURIComponent(campaign.id)}`);

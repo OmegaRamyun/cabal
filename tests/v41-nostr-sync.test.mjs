@@ -288,7 +288,7 @@ test("relay client: publish to all, fetch dedupes across relays, drops forged ev
 test("relay list: never-configured is distinct; add/remove; rejects non-wss", () => {
   const st = memStore();
   assert.deepEqual(N.loadRelays(st), { configured: false, relays: [] });
-  assert.equal(N.relayStatus(false, [], {}).label, "Never configured");
+  assert.match(N.relayStatus(false, [], {}).label, /^Not set up yet/);
   assert.equal(N.addRelay("http://x.com", st).ok, false);
   assert.equal(N.addRelay("ws://evil.example", st).ok, false);
   assert.equal(N.addRelay("wss://nos.lol/", st).ok, true);

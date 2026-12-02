@@ -39,7 +39,7 @@ export function mount(rootEl, ctx = {}) {
   const header = el(doc, "header", { class: "cabal-page-header" },
     el(doc, "div", { class: "cabal-page-header-main" },
       el(doc, "h2", { text: "Settings" }),
-      el(doc, "p", { class: "view-lede", text: "Everything here is optional. Cabal works without touching any of it." })));
+      el(doc, "p", { class: "view-lede", text: "Everything on this page is optional. Cabal works without changes here." })));
   rootEl.append(header);
 
   const section = (id, title, lede) => {
@@ -49,7 +49,7 @@ export function mount(rootEl, ctx = {}) {
   };
 
   if (ctx.mountRelays) {
-    const s = section("sync", "Sync & relays", "Rings sync through Nostr relays. Each ring carries its own relay list, so everyone in a ring uses the same relays. Add extra relays here only if you want to.");
+    const s = section("sync", "Sync", "Cabal keeps every member of a ring up to date through the Cabal Relay. It is on by default. You do not need to change anything here.");
     const body = el(doc, "div");
     s.append(body);
     rootEl.append(s);
@@ -63,14 +63,14 @@ export function mount(rootEl, ctx = {}) {
     ctx.mountNotify(body);
   }
   if (ctx.mountAi) {
-    const s = section("ai", "AI helpers (optional)", "Off unless you add your own API key. With a key, Cabal can ask you questions to help you find something to say, and suggest tags for your game. It never writes your posts.");
+    const s = section("ai", "AI helpers (optional)", "Off until you add your own API key. With a key, Cabal can ask you questions to help you decide what to say. It can also suggest tags for your game. It never writes your posts.");
     const body = el(doc, "div");
     s.append(body);
     rootEl.append(s);
     ctx.mountAi(body);
   }
   if (ctx.mountWebrings) {
-    const s = section("webrings", "Discord webrings", "Keep a live ring board in your server's #webring channel.");
+    const s = section("webrings", "Discord webrings", "Show your rings on a board in your Discord server. Cabal updates the board when you tap Update board.");
     const body = el(doc, "div");
     s.append(body);
     rootEl.append(s);
@@ -84,7 +84,7 @@ export function mount(rootEl, ctx = {}) {
   rootEl.append(about);
 
   // V80s — donation: static, optional, never a nag.
-  const donate = section("donate", "Support Cabal ⚡", "Cabal is free and stays free. If it helped your game, you can tip the dev over Lightning.");
+  const donate = section("donate", "Support Cabal ⚡", "Cabal is free and will stay free. If it helped your game, you can send the developer a tip.");
   const addr = el(doc, "code", { class: "donate-address", text: LIGHTNING_ADDRESS });
   const status = el(doc, "span", { class: "muted", "aria-live": "polite" });
   const copy = el(doc, "button", {
@@ -101,7 +101,7 @@ export function mount(rootEl, ctx = {}) {
         const sel = globalThis.getSelection?.();
         sel?.removeAllRanges();
         sel?.addRange(r);
-        status.textContent = "Selected: press Ctrl+C / ⌘C to copy.";
+        status.textContent = "The address is selected. Press Ctrl+C (or ⌘C on a Mac) to copy it.";
       }
     },
   });

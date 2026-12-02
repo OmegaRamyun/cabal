@@ -414,8 +414,8 @@ test("mount() reuses one client across Fetch clicks and closes it on destroy", a
     WebSocketImpl: CountingWS, onMerged: () => {},
   });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const fetchBtn = () => root.find((el) => el.tagName === "BUTTON" && el.textContent === "Fetch updates");
-  assert.ok(fetchBtn(), "Fetch updates button rendered");
+  const fetchBtn = () => root.find((el) => el.tagName === "BUTTON" && el.textContent === "Get updates");
+  assert.ok(fetchBtn(), "Get updates button rendered");
   fetchBtn().dispatch("click");
   await sleep(50);
   assert.equal(created.length, 1, "first Fetch constructs one client");

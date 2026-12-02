@@ -102,14 +102,14 @@ export function parseTags(text) {
 function errorText(status, body) {
   let msg = "";
   try { const j = JSON.parse(body); msg = (typeof j.error === "string" ? j.error : j.error?.message) || j.message || ""; } catch { /* not JSON */ }
-  const hint = status === 401 || status === 403 ? " Check the API key in Settings." : status === 429 ? " You hit the provider's rate limit; wait a minute." : "";
+  const hint = status === 401 || status === 403 ? " Check the API key in Settings." : status === 429 ? " You sent too many requests. Wait one minute, then try again." : "";
   return `The AI provider said HTTP ${status}${msg ? `: ${msg.slice(0, 200)}` : ""}.${hint}`;
 }
 
 /** One completion with the saved settings. Throws a plain-English Error. */
 export async function complete(prompt, { storage = globalThis.localStorage, fetchImpl = globalThis.fetch, signal } = {}) {
   const cfg = loadAi(storage);
-  if (!cfg) throw new Error("Add an AI key in Settings first.");
+  if (!cfg) throw new Error("First, add an AI key in Settings.");
   const p = PROVIDERS[cfg.provider];
   let res;
   try {
@@ -128,12 +128,12 @@ export async function complete(prompt, { storage = globalThis.localStorage, fetc
     }
   } catch (e) {
     if (e?.name === "AbortError") throw e;
-    throw new Error(`Couldn't reach ${p.label.split(" (")[0]}. Check your connection, or try another provider in Settings.`);
+    throw new Error(`Cabal cannot connect to ${p.label.split(" (")[0]}. Check your connection. You can also pick a different provider in Settings.`);
   }
   const body = await res.text();
   if (!res.ok) throw new Error(errorText(res.status, body));
   let j;
-  try { j = JSON.parse(body); } catch { throw new Error("The AI provider sent back something unreadable."); }
+  try { j = JSON.parse(body); } catch { throw new Error("The AI provider sent an answer that Cabal cannot read. Try again."); }
   const text = p.kind === "anthropic" ? (j.content ?? []).map((b) => b.text ?? "").join("") : j.choices?.[0]?.message?.content;
   if (!text) throw new Error("The AI sent back an empty answer. Try again.");
   return typeof text === "string" ? text : text.map((x) => x.text ?? "").join("");
@@ -141,14 +141,14 @@ export async function complete(prompt, { storage = globalThis.localStorage, fetc
 
 export async function ideaQuestions(ring, post, opts = {}) {
   const qs = parseQuestions(await complete(ideaPrompt(ring, post), opts), post?.text ?? "");
-  if (!qs.length) throw new Error("The AI didn't come back with usable questions. Try again.");
+  if (!qs.length) throw new Error("The AI did not send usable questions. Try again.");
   return qs;
 }
 
 export async function suggestTags(pasted, opts = {}) {
-  if (String(pasted ?? "").trim().length < 40) throw new Error("Paste more of your store page (the description and tags) first.");
+  if (String(pasted ?? "").trim().length < 40) throw new Error("Paste more of your store page first. Include the description and the tags.");
   const tags = parseTags(await complete(tagPrompt(pasted), opts));
-  if (!tags.length) throw new Error("The AI didn't suggest any usable tags. Try again.");
+  if (!tags.length) throw new Error("The AI did not suggest usable tags. Try again.");
   return tags;
 }
 
@@ -170,7 +170,7 @@ export function mountSettings(rootEl, { storage = globalThis.localStorage } = {}
     }
     const key = doc.createElement("input");
     key.type = "password"; key.name = "key"; key.autocomplete = "off"; key.spellcheck = false;
-    key.placeholder = cfg ? "Saved — paste a new key to replace it" : "Paste your API key";
+    key.placeholder = cfg ? "Key saved. Paste a new key to replace it." : "Paste your API key";
     const model = doc.createElement("input");
     model.type = "text"; model.name = "model"; model.autocomplete = "off";
     model.value = cfg?.model ?? PROVIDERS[sel.value].model;
@@ -181,10 +181,10 @@ export function mountSettings(rootEl, { storage = globalThis.localStorage } = {}
     const status = doc.createElement("p");
     status.className = "muted";
     status.setAttribute("aria-live", "polite");
-    status.textContent = cfg ? `On: ${PROVIDERS[cfg.provider].label}, model ${cfg.model}.` : "Off. Nothing is sent anywhere until you add a key.";
+    status.textContent = cfg ? `On: ${PROVIDERS[cfg.provider].label}, model ${cfg.model}.` : "Off. Cabal sends nothing to an AI until you add a key.";
     const save = doc.createElement("button");
     save.type = "submit"; save.className = "btn-sm"; save.textContent = cfg ? "Save changes" : "Turn on";
-    form.append(lab("Provider", sel), lab("API key ", link, key), lab("Model (change it if the provider says the model doesn't exist)", model), status, save);
+    form.append(lab("Provider", sel), lab("API key ", link, key), lab("Model (change this only if the provider says the model does not exist)", model), status, save);
     if (cfg) {
       const off = doc.createElement("button");
       off.type = "button"; off.className = "btn-sm"; off.textContent = "Turn off and forget the key";
@@ -193,13 +193,13 @@ export function mountSettings(rootEl, { storage = globalThis.localStorage } = {}
     }
     const note = doc.createElement("p");
     note.className = "explainer";
-    note.textContent = "Your key stays in this browser and is only sent to the provider you pick. Anyone using this browser profile could see it.";
+    note.textContent = "Your key stays in this browser. Cabal sends it only to the provider you pick. Anyone who uses this browser profile can see it.";
     form.append(note);
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const newKey = key.value.trim() || cfg?.key || "";
-      if (!newKey) { status.textContent = "Paste an API key first."; return; }
-      if (!saveAi(storage, { provider: sel.value, key: newKey, model: model.value })) { status.textContent = "This browser wouldn't save the key (storage blocked)."; return; }
+      if (!newKey) { status.textContent = "First, paste an API key."; return; }
+      if (!saveAi(storage, { provider: sel.value, key: newKey, model: model.value })) { status.textContent = "This browser did not save the key. It blocks storage for this site."; return; }
       render();
     });
     rootEl.append(form);

@@ -97,7 +97,7 @@ export function mount(rootEl, ctx = {}) {
   banner.hidden = true;
   const text = doc.createElement('span');
   text.className = 'cabal-update-text';
-  text.textContent = 'A new version is available.';
+  text.textContent = 'A new version of Cabal is ready.';
   const button = doc.createElement('button');
   button.className = 'cabal-update-refresh';
   button.type = 'button';
@@ -110,7 +110,7 @@ export function mount(rootEl, ctx = {}) {
     shown = true;
     confirming = false;
     button.textContent = 'Refresh';
-    if (remote?.version) text.textContent = `A new version is available (${remote.version}).`;
+    if (remote?.version) text.textContent = `A new version of Cabal is ready (${remote.version}).`;
     banner.hidden = false;
     if (typeof onUpdate === 'function') onUpdate(remote);
   }

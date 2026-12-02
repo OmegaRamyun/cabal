@@ -198,7 +198,7 @@ test("V79b publish: post added after mount is published (kind 78) and survives l
   // mount-time snapshot does not.
   panel.addToStore((c) => c.posts.push(newPost("pst_bbbb0002", "@alice")));
 
-  await findButton(panel.root, "Publish my ring").click();
+  await findButton(panel.root, "Upload my ring").click();
 
   const published = await decryptedPublished(client, initial.key);
   assert.ok(postEventFor(published, "pst_bbbb0002"), "kind 78 event for the just-added post must be sent");
@@ -218,7 +218,7 @@ test("V79b publish: assist added after mount is published (kind 78) and survives
   const panel = mountPanel({ me: { handle: "@bob" }, client, initial });
   panel.addToStore((c) => c.posts[0].assists.push({ handle: "@bob", status: "contributed", contributedAt: T, note: "Shared it." }));
 
-  await findButton(panel.root, "Publish my ring").click();
+  await findButton(panel.root, "Upload my ring").click();
 
   const ev = postEventFor(await decryptedPublished(client, initial.key), "pst_aaaa0001");
   assert.ok(ev, "kind 78 event for the just-added assist must be sent");
@@ -246,7 +246,7 @@ test("V79b publish: post added mid-publish gets a re-publish pass instead of bei
   const initial = mkCampaign();
   const panel = mountPanel({ me: { handle: "@alice" }, client, initial });
 
-  await findButton(panel.root, "Publish my ring").click();
+  await findButton(panel.root, "Upload my ring").click();
 
   assert.ok(midAdded, "harness must have added the post mid-publish");
   assert.ok(postEventFor(await decryptedPublished(client, initial.key), "pst_mid00001"), "mid-publish post must be sent by the re-publish pass");
@@ -267,7 +267,7 @@ test("V79b fetch: post added after mount survives a fetch+merge (and a remote po
   const panel = mountPanel({ me: { handle: "@alice" }, client, initial });
   panel.addToStore((c) => c.posts.push(newPost("pst_bbbb0002", "@alice")));
 
-  await findButton(panel.root, "Fetch updates").click();
+  await findButton(panel.root, "Get updates").click();
 
   const stored = panel.store()[0];
   assert.ok(stored.posts.some((p) => p.id === "pst_bbbb0002"), "local post added after mount must survive fetch+merge");

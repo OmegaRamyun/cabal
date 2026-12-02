@@ -920,9 +920,11 @@ export function mount(rootEl, ctx) {
       (p) => `<option value="${esc(p)}">${esc(platformLabel(p))}</option>`,
     ).join('');
 
-    const relayChipText = relayConfig.relays.length
-      ? `${relayConfig.relays.length} relay${relayConfig.relays.length === 1 ? '' : 's'} configured`
-      : 'Local only \u00b7 relays not configured';
+    const relayChipText = campaign.nostr?.createdAt
+      ? 'On the Cabal Relay'
+      : relayConfig.configured && !relayConfig.relays.length
+        ? 'Sync off \u00b7 this browser only'
+        : 'Not on the relay yet';
 
     // V80q: Kickstarter ring panel — phase + countdown from the ring window;
     // the creator sets the launch/end dates here.
@@ -1194,7 +1196,7 @@ export function mount(rootEl, ctx) {
               <h3 class="section-eyebrow">Relay sync</h3>
               <span class="relay-status-chip">${esc(relayChipText)}</span>
             </div>
-            <p class="view-lede">Optional Nostr relay sync keeps ring posts updated across browsers. Open settings below to configure relays or publish.</p>
+            <p class="view-lede">Cabal syncs this ring through the Cabal Relay, so every member sees the same posts. It works by itself. Open the settings below only to check or change it.</p>
           </section>
         </div>
       </section>`;
