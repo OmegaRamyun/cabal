@@ -133,7 +133,7 @@ export function nodeViewGraph({ rings, formats, usage } = {}, { width = 800, hei
 /** parseHash(hash) -> { view, campaignId?, hash? } — pure, tested. */
 export function parseHash(hash = '') {
   const h = String(hash || '');
-  if (h.startsWith('#c=')) return { view: 'link', hash: h };
+  if (h.startsWith('#c=') || h.startsWith('#j=')) return { view: 'link', hash: h };
   const parts = h
     .replace(/^#\/?/, '')
     .split('/')
@@ -264,6 +264,33 @@ function getBackupClient() {
   return backupClientSingleton;
 }
 
+/**
+ * Dec 2: "Make a short link". The person tapped it, which is the consent to
+ * use the relay: turn on the suggested relay if sync was never set up,
+ * publish the ring (encrypted), save the stamp, and re-render so the share
+ * link becomes the compact #j= form. Throws a plain-English Error.
+ */
+async function publishForShortLink(view, campaignId) {
+  const st = globalThis.localStorage;
+  let campaign = store.campaigns.find((c) => c.id === campaignId);
+  if (!campaign || !nostr.hasCampaignKey(campaign)) throw new Error('Only a ring you can write to can get a short link.');
+  if (!nostr.loadRelays(st).relays.length) nostr.useDefaultRelays(st);
+  const relays = nostr.unionRelays(nostr.loadRelays(st).relays, nostr.getRendezvousRelays(st, campaignId));
+  const ensured = ensureMemberInDoc(campaign, st);
+  campaign = ensured.campaign;
+  const kp = ensured.memberKeypair ?? loadMemberKeypair(st, campaignId);
+  const memberSigner = kp ? (u, ch) => nostr.authEvent(u, ch, kp.secret) : undefined;
+  const client = nostr.createRelayClient({ relays });
+  try {
+    const res = await nostr.publishCampaign(client, campaign, { handle: store.me?.handle, memberSigner, memberKeypair: kp, backupClient: getBackupClient() });
+    if (!res?.campaign) throw new Error('Couldn\u2019t reach the relay. The long link still works; try again in a minute.');
+    store.saveCampaigns(mergeSyncedIntoStore(store.campaigns, [res.campaign], campaign));
+  } finally {
+    try { client.close(); } catch { /* ignore */ }
+  }
+  if (view) renderCampaign(view, campaignId, { sync: false });
+}
+
 function renderSyncPanel(campaign, { notice } = {}) {
   const slot = document.querySelector('#campaign-extras');
   if (!slot) return;
@@ -358,6 +385,7 @@ function renderCampaign(view, id, opts = {}) {
       store,
       navigate,
       campaign,
+      publishForShortLink: (id) => publishForShortLink(view, id),
       onTabChange: (tab) => {
         const extras = document.querySelector('#campaign-extras');
         if (extras) extras.hidden = tab !== 'sync';

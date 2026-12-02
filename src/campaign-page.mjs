@@ -253,12 +253,20 @@ export function shareLinkFor(campaign, baseUrl = '', relays = []) {
   let noteClass = 'form-error';
   try {
     if (campaign?.nostr?.createdAt && nostrModel.hasCampaignKey(campaign)) {
-      url = baseUrl + nostrModel.campaignLinkFragment(campaign, relays);
-      note = 'Short link — opens the ring from the relays.';
+      // Dec 2: compact #j= link (id + key; relay only when non-default).
+      url = baseUrl + nostrModel.compactLinkFragment(campaign, relays);
+      note = 'Short link — opens the ring from the relay.';
       noteClass = 'muted';
+      return { url, note, noteClass, canShorten: false };
     }
   } catch { /* keep the payload link */ }
-  return { url, note, noteClass };
+  // Unpublished ring with a key: one tap puts it on the relay, then the link is short.
+  const canShorten = nostrModel.hasCampaignKey(campaign);
+  if (canShorten) {
+    note = 'Long link: the whole ring is inside it. Make a short link to put the ring (encrypted) on the Cabal relay.';
+    noteClass = 'muted';
+  }
+  return { url, note, noteClass, canShorten };
 }
 
 /**
@@ -1023,7 +1031,7 @@ export function mount(rootEl, ctx) {
             <input type="text" readonly class="ring-invite-prompt-input" id="ring-invite-prompt-link" value="${esc(share.url)}" aria-label="Ring invite link">
             <button type="button" id="ring-invite-prompt-copy" class="primary btn-sm">${NAV_ICONS.copy}<span>Copy invite link</span></button>
           </div>
-          ${share.note ? `<p class="ring-share-note">${esc(share.note)}</p>` : ''}
+          ${share.note ? `<p class="ring-share-note">${esc(share.note)}${share.canShorten ? ' <button type="button" class="btn-sm" data-make-short>Make a short link</button>' : ''}</p>` : ''}
         </aside>`
       : '';
 
@@ -1164,7 +1172,7 @@ export function mount(rootEl, ctx) {
             <div class="ring-share-actions">
               <button type="button" id="campaign-share-copy" class="btn-md">${NAV_ICONS.copy}<span>Copy invite link</span></button>
             </div>
-            ${share.note ? `<p class="ring-share-note">${esc(share.note)}</p>` : ''}
+            ${share.note ? `<p class="ring-share-note">${esc(share.note)}${share.canShorten ? ' <button type="button" class="btn-sm" data-make-short>Make a short link</button>' : ''}</p>` : ''}
             <details class="share-raw-details">
               <summary>Show raw link</summary>
               <input type="text" readonly value="${esc(share.url)}" id="campaign-share-link" aria-label="Ring invite link">
@@ -1395,6 +1403,21 @@ export function mount(rootEl, ctx) {
         const url = btn.dataset.copyLink;
         try { await navigator.clipboard.writeText(url); showToast('Link copied', { doc: rootEl.ownerDocument }); }
         catch { showToast('Copy failed — select the link and copy it by hand', { doc: rootEl.ownerDocument }); }
+      });
+    });
+    // Dec 2: "Make a short link" — publish the ring (encrypted) to the relay,
+    // then re-render: the share link becomes the compact #j= form.
+    rootEl.querySelectorAll('[data-make-short]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (typeof ctx?.publishForShortLink !== 'function') return;
+        rootEl.querySelectorAll('[data-make-short]').forEach((b) => { b.disabled = true; b.textContent = 'Publishing\u2026'; });
+        try {
+          await ctx.publishForShortLink(campaign.id);
+          showToast('Short link ready', { doc: rootEl.ownerDocument });
+        } catch (err) {
+          rootEl.querySelectorAll('[data-make-short]').forEach((b) => { b.disabled = false; b.textContent = 'Make a short link'; });
+          showToast(err?.message || 'Couldn\u2019t reach the relay. The long link still works.', { doc: rootEl.ownerDocument });
+        }
       });
     });
     // V80r: Discord board + post cards (human taps only).

@@ -50,14 +50,16 @@ describe('V44 shareLinkFor (spec §14)', () => {
     assert.ok(!share.url.includes('naddr1'), 'no naddr before first publish');
     // The key rides in the fragment, never in the payload JSON.
     assert.ok(share.url.includes('&k='), 'key in its own fragment param');
-    assert.equal(share.noteClass, 'form-error');
+    // Dec 2: a keyed unpublished ring offers "Make a short link" (muted note).
+    assert.equal(share.noteClass, 'muted');
+    assert.equal(share.canShorten, true);
   });
-  test('published ring shares the short naddr link', () => {
+  test('published ring shares the short link (compact #j= since Dec 2)', () => {
     const c = makeRing();
     c.nostr = { createdAt: 1700000000 };
     const share = shareLinkFor(c, baseUrl, ['wss://relay.damus.io']);
-    assert.ok(share.url.startsWith(baseUrl + '#c=naddr1'), `naddr link, got ${share.url.slice(0, 60)}`);
-    assert.equal(share.note, 'Short link — opens the ring from the relays.');
+    assert.ok(share.url.startsWith(baseUrl + '#j='), `compact link, got ${share.url.slice(0, 60)}`);
+    assert.equal(share.note, 'Short link — opens the ring from the relay.');
     assert.equal(share.noteClass, 'muted');
     const parsed = parseCampaignLinkFragment(share.url);
     assert.equal(parsed.campaignId, c.id);

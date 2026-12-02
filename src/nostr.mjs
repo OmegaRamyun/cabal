@@ -313,6 +313,63 @@ export function campaignLinkFragment(campaign, relays = []) {
   return hasCampaignKey(campaign) ? `#c=${naddr}&k=${campaign.key}` : `#c=${naddr}`;
 }
 
+// ---------------------------------------------------------------------------
+// Compact invite link (Dec 2): #j=<campaignId>.<key as base64url>[.<relay host>]
+// The ring's pubkey is derived from its key, so the link needs only the id
+// and the key (~60 chars). The relay host is added only when the ring lives
+// on a relay other than the default. Key stays in the fragment (never sent
+// to a server). Old #c=<naddr> links keep working.
+// ---------------------------------------------------------------------------
+const B64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+export function hexToB64url(hex) {
+  const bytes = hexToBytes(hex);
+  let bits = 0, acc = 0, out = "";
+  for (const b of bytes) {
+    acc = (acc << 8) | b; bits += 8;
+    while (bits >= 6) { bits -= 6; out += B64URL[(acc >> bits) & 63]; }
+  }
+  if (bits > 0) out += B64URL[(acc << (6 - bits)) & 63];
+  return out;
+}
+export function b64urlToHex(str, byteLen = 32) {
+  if (typeof str !== "string" || !/^[A-Za-z0-9_-]+$/.test(str)) return null;
+  let bits = 0, acc = 0;
+  const bytes = [];
+  for (const ch of str) {
+    acc = ((acc << 6) | B64URL.indexOf(ch)) & 0xffff; bits += 6;
+    if (bits >= 8) { bits -= 8; bytes.push((acc >> bits) & 255); }
+  }
+  if (bytes.length !== byteLen) return null;
+  return bytes.map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const CAMPAIGN_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const isDefaultRelay = (u) => DEFAULT_RELAYS.map(normalizeRelayUrl).includes(normalizeRelayUrl(u));
+
+/** Compact invite fragment. Needs the campaign key. relays[0] = where the ring lives. */
+export function compactLinkFragment(campaign, relays = []) {
+  if (!hasCampaignKey(campaign) || !CAMPAIGN_ID_RE.test(campaign?.id ?? "")) throw new Error("compactLinkFragment needs a campaign id and key");
+  const home = (relays ?? []).map(normalizeRelayUrl).filter(Boolean)[0];
+  let host = "";
+  if (home && !isDefaultRelay(home)) {
+    const u = new URL(home);
+    // Only a plain wss:// host fits the compact form; anything else uses the naddr link.
+    if (u.protocol !== "wss:" || u.port || (u.pathname && u.pathname !== "/")) return campaignLinkFragment(campaign, relays);
+    host = `.${u.hostname}`;
+  }
+  return `#j=${campaign.id}.${hexToB64url(campaign.key)}${host}`;
+}
+
+function parseCompactFragment(frag) {
+  const v = new URLSearchParams(frag).get("j");
+  if (!v) return null;
+  const [id, k, ...hostParts] = v.split(".");
+  const key = b64urlToHex(k);
+  if (!CAMPAIGN_ID_RE.test(id ?? "") || !key || !isValidCampaignKey(key)) return null;
+  const host = hostParts.join(".");
+  const relay = host && /^[a-z0-9.-]+$/i.test(host) ? normalizeRelayUrl(`wss://${host}`) : null;
+  return { naddr: null, decoded: null, campaignId: id, pubkey: getPublicKey(key), relays: relay ? [relay] : [], key };
+}
+
 /**
  * Parse a #c=<naddr>[&k=<key>] fragment (or full URL). Reads ONLY the fragment
  * after `#`, ignoring any query string so a key in `?` is never accepted.
@@ -322,6 +379,7 @@ export function parseCampaignLinkFragment(input) {
   const hashIdx = input.indexOf("#");
   const frag = hashIdx >= 0 ? input.slice(hashIdx + 1) : input;
   const params = new URLSearchParams(frag);
+  if (params.has("j")) return parseCompactFragment(frag);
   const naddr = params.get("c");
   if (!naddr) return null;
   const decoded = naddrDecode(naddr);
