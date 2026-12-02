@@ -4,7 +4,7 @@ A small Cloudflare Worker for Cabal, free plan. It is **separate from the relay*
 
 It does two things:
 
-- **`GET /tags?url=<Steam or itch link>`** returns the game's store tags, so ring setup can fill in tags for matchmaking. Steam tags come from Steam's official public store API, which needs no key; SteamSpy is the fallback. itch tags are read from the game's public page. Results are cached for 6 hours. Only the Cabal site can call it from a browser.
+- **`GET /tags?url=<Steam or itch link>`** returns the game's store tags, so ring setup can fill in tags for matchmaking. Steam tags come from Steam's official public store API, which needs no key; SteamSpy is the fallback. itch tags are read from the game's public page. Results are cached for 6 hours. Any site can call it from a browser (it only returns public store data), so moving the Cabal site never needs a redeploy here.
 - **`POST /discord`** runs a Discord bot that answers slash commands. Nothing runs between commands.
   - `/tags link`: shows a game's tags.
   - `/webring add link [note]`, `/webring list`, `/webring remove link`: manage this server's game webring.

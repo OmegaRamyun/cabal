@@ -1,25 +1,21 @@
 // cabal-api — a small Cloudflare Worker (free plan) for the Cabal app.
 //   GET  /            health check
-//   GET  /tags?url=   Steam/itch tags for a game link (CORS: the Cabal app only)
+//   GET  /tags?url=   Steam/itch tags for a game link (CORS: any site; public data)
 //   POST /discord     Discord interactions endpoint (the bot)
 // Separate from the Nosflare relay Worker (cabal-relay): never reuse that name.
 
 import { tagsFor } from "./tags.js";
 import { handleInteraction } from "./bot.js";
 
-export const ALLOWED_ORIGINS = ["https://cabal.omegaramyun.workers.dev", "https://omegaramyun.github.io", "http://localhost:8787", "http://localhost:8000", "http://127.0.0.1:8000"];
 const TAG_CACHE_SECONDS = 6 * 3600;
 
-function cors(origin) {
-  const h = { vary: "Origin" };
-  if (ALLOWED_ORIGINS.includes(origin)) h["access-control-allow-origin"] = origin;
-  return h;
-}
+// /tags returns only public store data and takes no cookies or keys, so any
+// site may read it. The Cabal app can move address without redeploying this.
+const CORS = Object.freeze({ "access-control-allow-origin": "*" });
 
 export async function handleTags(request, { fetchImpl = fetch, cache = globalThis.caches?.default } = {}) {
-  const origin = request.headers.get("origin") ?? "";
   const url = new URL(request.url).searchParams.get("url") ?? "";
-  const headers = { "content-type": "application/json", ...cors(origin) };
+  const headers = { "content-type": "application/json", ...CORS };
   if (!url || url.length > 500) return new Response(JSON.stringify({ error: "Add ?url= with a Steam or itch.io game link." }), { status: 400, headers });
   // Cache by the game link only (not the origin), so repeat lookups don't hit Steam/itch.
   const key = new Request(`https://cabal-api.cache/tags?url=${encodeURIComponent(url)}`);
@@ -38,7 +34,7 @@ export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: { ...cors(request.headers.get("origin") ?? ""), "access-control-allow-methods": "GET", "access-control-max-age": "86400" } });
+      return new Response(null, { status: 204, headers: { ...CORS, "access-control-allow-methods": "GET", "access-control-max-age": "86400" } });
     }
     if (pathname === "/" && request.method === "GET") return new Response("cabal-api ok", { headers: { "content-type": "text/plain" } });
     if (pathname === "/tags" && request.method === "GET") return handleTags(request);

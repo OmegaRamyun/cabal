@@ -45,14 +45,16 @@ test("overlap is Jaccard on normalised tags", () => {
   assert.equal(tags.overlap([], ["a"]), 0);
 });
 
-test("/tags: CORS only for the Cabal app, 422 on bad links", async () => {
+test("/tags: readable from any site (public data, no credentials), 422 on bad links", async () => {
   const ok = await handleTags(new Request("https://api.test/tags?url=https://store.steampowered.com/app/413150/", { headers: { origin: "https://cabal.omegaramyun.workers.dev" } }), { fetchImpl: steamFetch, cache: null });
   assert.equal(ok.status, 200);
-  assert.equal(ok.headers.get("access-control-allow-origin"), "https://cabal.omegaramyun.workers.dev");
-  const other = await handleTags(new Request("https://api.test/tags?url=https://store.steampowered.com/app/413150/", { headers: { origin: "https://evil.example" } }), { fetchImpl: steamFetch, cache: null });
-  assert.equal(other.headers.get("access-control-allow-origin"), null);
+  assert.equal(ok.headers.get("access-control-allow-origin"), "*");
+  assert.equal(ok.headers.get("access-control-allow-credentials"), null);
   const bad = await handleTags(new Request("https://api.test/tags?url=https://example.com"), { cache: null });
   assert.equal(bad.status, 422);
+  assert.equal(bad.headers.get("access-control-allow-origin"), "*", "errors are readable too, so the app can show them");
+  const pre = await worker.fetch(new Request("https://api.test/tags", { method: "OPTIONS", headers: { origin: "https://anywhere.example" } }), {}, {});
+  assert.equal(pre.headers.get("access-control-allow-origin"), "*");
 });
 
 test("worker never uses the relay's name", () => {
