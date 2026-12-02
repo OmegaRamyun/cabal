@@ -222,7 +222,7 @@ export function mountSettings(rootEl, { storage = globalThis.localStorage, getRi
     const wrap = el("div", { class: "webrings" });
     const guide = el("details", { class: "webring-guide" }, el("summary", { text: "How to set it up" }),
       el("ol", {}, ...SETUP_STEPS.map((s) => el("li", { text: s }))),
-      el("p", { class: "muted", text: `Announcement channels: ${ANNOUNCEMENT_GUIDE.join("; ")}.` }));
+      el("p", { class: "muted", text: "Discord limits for Announcement channels: a channel can publish 10 messages per hour. A channel can follow up to 10 Announcement channels. Discord removes @everyone and @here from the copies." }));
     wrap.append(guide);
 
     const list = loadWebrings(storage);

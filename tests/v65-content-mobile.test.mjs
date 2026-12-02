@@ -92,11 +92,11 @@ describe("V65 — 3-step onboarding card, Theory in reference, Ring copy, tags i
   test("onboarding card copy is verbatim and <= 60 words", () => {
     assert.equal(
       ONBOARDING_CARD.lede,
-      "Small rings of indie devs boost each other's posts in their own words — no accounts, no auto-posting.",
+      "Small groups of indie developers share each other's posts in their own words. You do not need an account. Cabal never posts for you.",
     );
     assert.equal(
       ONBOARDING_CARD.steps,
-      "1. Start or join a ring → 2. Drop your post link → 3. Boost in your own words",
+      "1. Start or join a ring. 2. Add a link to your post. 3. Share other members' posts in your own words.",
     );
     assert.equal(ONBOARDING_CARD.ctaLabel, "Start my ring");
     assert.ok(onboardingCardWordCount() <= 60, `expected <=60 words, got ${onboardingCardWordCount()}`);
@@ -264,7 +264,7 @@ describe("V69 — Post format creation gated to 2+ dev rings and renamed", () =>
     assert.equal(CREATE_TEMPLATE_COPY.heading, "New post format");
     assert.equal(
       CREATE_TEMPLATE_COPY.lede,
-      "A reusable idea any ring can try in their own words.",
+      "A post idea that any ring can use, in their own words.",
     );
     assert.equal(MIN_DEVS_FOR_FORMAT, 2);
   });
@@ -292,6 +292,6 @@ describe("V69 — Post format creation gated to 2+ dev rings and renamed", () =>
     mountCreate(ready, { rings: [twoDevRing], me: { handle: "@ada" } });
     assert.equal(ready.all("form").length, 1);
     assert.ok(ready.textContent.includes("New post format"));
-    assert.ok(ready.textContent.includes("A reusable idea any ring can try in their own words."));
+    assert.ok(ready.textContent.includes("A post idea that any ring can use, in their own words."));
   });
 });

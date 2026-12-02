@@ -1671,6 +1671,7 @@ export function mount(rootEl, ctx = {}) {
     const STATUS_WORDS = { connected: "connected", connecting: "connecting\u2026", unreachable: "cannot connect" };
     const box = el("section", { class: "nostr-relays" }, el("h3", {}, "Relay"),
       el("p", {}, "Cabal syncs your rings through the Cabal Relay. It is a small server that runs on Cloudflare. It is on by default, so you do not need to set anything up."),
+      el("p", { class: "privacy" }, PRIVACY_LINE),
       el("p", { class: `relay-${s.kind}` }, s.label));
     const ul = el("ul", {});
     for (const r of relays) ul.append(el("li", {}, `${relayLabel(r)}: ${STATUS_WORDS[statusMap[r]] ?? "not checked yet"} `, el("button", { type: "button", onclick: () => { removeRelay(r, ctx.storage); ctx.onRelaysChanged?.(); render(); } }, "Remove")));
@@ -1701,7 +1702,7 @@ export function mount(rootEl, ctx = {}) {
       const meRemoved = myHandle && removed.some((r) => handleKey(r.handle) === handleKey(myHandle));
       const access = meRemoved ? "You were removed. You can only read." : (writable ? "You can post." : "You can only read.");
       const pubState = c.nostr?.createdAt ? `Last upload: ${new Date(c.nostr.createdAt * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.` : "Not on the relay yet.";
-      const memberHandles = (c.members ?? []).map((m) => m.handle).filter(Boolean).join(", ") || "none yet";
+      const memberHandles = (c.members ?? []).map((m) => m.handle || m.name).filter(Boolean).join(", ") || "none yet";
       const removedText = removed.length ? ` Removed: ${removed.map((r) => r.handle).join(", ")}.` : "";
       ul.append(el("li", {}, `${c.title || c.id}: ${access} ${pubState} Members: ${memberHandles}.${removedText}`));
     }
@@ -1805,7 +1806,7 @@ export function mount(rootEl, ctx = {}) {
     // so sync is discoverable the moment the panel opens instead of hiding
     // behind the collapsed "Advanced" shell.
     const nudge = syncNudgeFor(ctx.campaign ?? activeCampaigns()[0], loadRelays(ctx.storage));
-    const panel = el("div", { class: "nostr-panel" }, el("h2", {}, "Sync"), el("p", { class: "privacy" }, PRIVACY_LINE));
+    const panel = el("div", { class: "nostr-panel" });
     if (nudge) panel.append(el("p", { class: "sync-nudge", role: "status" }, nudge.text));
     // V81: one-shot adoption notice, threaded by the coordinator from the
     // #c= join handler via ctx.adoptionNotice ("Added wss://… from this

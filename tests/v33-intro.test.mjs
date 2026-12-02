@@ -55,7 +55,7 @@ test("how page teaches passing it on, with the #Ring channel named (V40: step 4,
   const text = step.paragraphs.join(" ");
   assert.match(text, /#Ring channel/);
   assert.match(text, /where your people actually are/);
-  assert.match(text, /no one counts it/);
+  assert.match(text, /No one counts it/);
   const theory = getIntroPage("theory");
   const section = theory.sections.find((s) => /Pass it on/i.test(s.heading));
   assert.ok(section, "theory pass-it-on section exists");

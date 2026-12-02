@@ -1036,7 +1036,7 @@ export function mount(rootEl, ctx) {
 
     const invitePromptHtml = showInvitePrompt
       ? `<aside class="ring-invite-prompt" id="ring-invite-prompt" aria-label="Invite other devs">
-          <p class="ring-invite-prompt-copy"><strong>Your ring is live.</strong> It needs other devs.</p>
+          <p class="ring-invite-prompt-copy"><strong>Your ring is ready.</strong> Invite other developers.</p>
           <div class="ring-invite-prompt-row">
             <input type="text" readonly class="ring-invite-prompt-input" id="ring-invite-prompt-link" value="${esc(share.url)}" aria-label="Ring invite link">
             <button type="button" id="ring-invite-prompt-copy" class="primary btn-sm">${NAV_ICONS.copy}<span>Copy invite link</span></button>

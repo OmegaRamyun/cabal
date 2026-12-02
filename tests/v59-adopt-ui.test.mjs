@@ -254,8 +254,8 @@ describe('V59 Entry Point 1 — Format page picker & adopt', () => {
     });
 
     const adoptBtn = root.all((n) => n.className.includes('format-adopt-btn'))[0];
-    assert.ok(adoptBtn, 'Run this template in my ring button exists');
-    assert.match(adoptBtn.textContent, /Run this template in my ring/);
+    assert.ok(adoptBtn, 'Use this template in my ring button exists');
+    assert.match(adoptBtn.textContent, /Use this template in my ring/);
 
     // Click to open picker
     adoptBtn.click();

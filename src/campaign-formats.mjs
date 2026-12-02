@@ -263,7 +263,7 @@ export function isRingMember(ring, me) {
 
 /**
  * adoptableRingsForFormat(formatId, myRings, me) -> picker entries for
- * "Run this template in my ring". Only includes rings where `me` is a
+ * "Use this template in my ring". Only includes rings where `me` is a
  * non-removed member. Non-running rings sort before already-running ones,
  * preserving relative order within each group.
  */
@@ -451,7 +451,7 @@ export function mount(rootEl, ctx = {}) {
   start.href = typeof ctx.startHref === "string" ? ctx.startHref : "#/rings";
   actions.appendChild(start);
 
-  const adoptBtn = el(doc, "button", "Run this template in my ring", "format-adopt-btn btn-md");
+  const adoptBtn = el(doc, "button", "Use this template in my ring", "format-adopt-btn btn-md");
   adoptBtn.type = "button";
   actions.appendChild(adoptBtn);
   header.appendChild(actions);
@@ -502,7 +502,7 @@ export function mount(rootEl, ctx = {}) {
     if (typeof sheet.setAttribute === "function") {
       sheet.setAttribute("role", "dialog");
       sheet.setAttribute("aria-modal", "true");
-      sheet.setAttribute("aria-label", "Run this template in my ring");
+      sheet.setAttribute("aria-label", "Use this template in my ring");
     }
 
     const handleArea = el(doc, "div", null, "adopt-sheet-handle-area");
@@ -511,7 +511,7 @@ export function mount(rootEl, ctx = {}) {
     sheet.appendChild(handleArea);
 
     const head = el(doc, "div", null, "adopt-picker-head");
-    head.appendChild(el(doc, "h3", "Run in one of your rings", "adopt-picker-title"));
+    head.appendChild(el(doc, "h3", "Use it in one of your rings", "adopt-picker-title"));
     const closeBtn = el(doc, "button", "Close", "btn-sm adopt-picker-close");
     closeBtn.type = "button";
     closeBtn.addEventListener("click", closePicker);
@@ -521,8 +521,8 @@ export function mount(rootEl, ctx = {}) {
     const body = el(doc, "div", null, "adopt-picker-body");
     if (!entries.length) {
       const msg = !me?.handle
-        ? "Join or start a ring first to run this template."
-        : "You are not a member of any rings yet.";
+        ? "To use this template, first join or start a ring."
+        : "You are not in a ring yet.";
       body.appendChild(el(doc, "p", msg, "empty-state"));
       const startLink = el(doc, "a", "Start a ring with this template", "primary btn-sm");
       startLink.href = start.href;
@@ -578,7 +578,7 @@ export function mount(rootEl, ctx = {}) {
 
   adoptBtn.addEventListener("click", openRingPicker);
 
-  page.appendChild(el(doc, "h3", "How to run it", "section-eyebrow"));
+  page.appendChild(el(doc, "h3", "How to use it", "section-eyebrow"));
   page.appendChild(el(doc, "p", f.howTo || "No guidance yet.", "format-howto"));
   if (f.disclosure) {
     page.appendChild(el(doc, "h3", "Disclosure reminder", "section-eyebrow"));
@@ -600,7 +600,7 @@ export function mount(rootEl, ctx = {}) {
   }
   page.appendChild(exList);
 
-  page.appendChild(el(doc, "h3", "Rings running this template", "section-eyebrow"));
+  page.appendChild(el(doc, "h3", "Rings that use this template", "section-eyebrow"));
   const ringList = el(doc, "ul", null, "format-rings");
   if (!rings.length) ringList.appendChild(el(doc, "li", "No rings are running this template yet.", "empty-state"));
   for (const r of rings) {
@@ -644,11 +644,11 @@ export const MIN_DEVS_FOR_FORMAT = 2;
 
 export const CREATE_TEMPLATE_COPY = {
   heading: "New post format",
-  lede: "A reusable idea any ring can try in their own words.",
+  lede: "A post idea that any ring can use, in their own words.",
   submit: "Save post format",
   cancel: "Cancel",
   lockedMessage:
-    "Post formats unlock once your ring has at least 2 devs. Start a ring and invite a ringmate first.",
+    "You can make post formats when your ring has at least 2 members. Start a ring and invite someone first.",
   lockedCta: "Go to my rings",
 };
 
@@ -704,7 +704,7 @@ export function buildFormatFromForm(values = {}) {
   if (!isNonEmptyString(v.tagline)) errors.tagline = "Give the post format a short name.";
   if (!isNonEmptyString(v.description)) errors.description = "Say in a sentence or two what this post format is.";
   if (!isNonEmptyString(v.howTo)) {
-    errors.howTo = "Explain how a ring runs this post format.";
+    errors.howTo = "Explain how a ring uses this post format.";
   }
   const disclosure =
     v.disclosure === undefined ? DEFAULT_DISCLOSURE_REMINDER : String(v.disclosure ?? "").trim();
@@ -810,11 +810,11 @@ export function mountCreate(rootEl, ctx = {}) {
   field("tags", "Tags (optional)", "text", null, "devlog, clips", topRow);
   form.appendChild(topRow);
   field("description", "What is it?", "short", "One or two sentences.", "e.g. Each ringmate shares one short clip of their game from the week.");
-  field("howTo", "How a ring runs it", "long",
-    "Structure only — no ready-to-paste captions.",
+  field("howTo", "How a ring uses it", "long",
+    "Give the structure only. Do not write captions to copy.",
     "e.g. Post one clip and say what changed this week in your own words.");
   field("disclosure", "Disclosure reminder", "text",
-    "Ships with every post format so ringmates remember to note their ring.",
+    "Every post format includes this line, so members remember to say they are in a ring.",
     DEFAULT_DISCLOSURE_REMINDER);
   inputs.disclosure.value = DEFAULT_DISCLOSURE_REMINDER;
 

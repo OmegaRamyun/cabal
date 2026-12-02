@@ -92,7 +92,7 @@ test("exported constants match contract values", () => {
   assert.ok(HALO_MIN_RADIUS * 2 >= 44, "tap halo diameter must be >= 44px");
 
   assert.equal(typeof EMPTY_STATE_COPY, "string");
-  assert.ok(EMPTY_STATE_COPY.includes("two devs"));
+  assert.ok(EMPTY_STATE_COPY.includes("two members"));
   assert.ok(EMPTY_STATE_COPY.includes("Steam") && EMPTY_STATE_COPY.includes("itch.io"));
 
   assert.equal(Object.isFrozen(START_RING_ACTION), true);

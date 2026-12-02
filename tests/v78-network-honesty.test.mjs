@@ -174,7 +174,7 @@ describe("V78 gate: isListable is unchanged (Steam/itch http(s) page + >= 2 memb
   });
 
   test("gate copy states both halves of the gate", () => {
-    assert.match(EMPTY_STATE_COPY, /two devs/);
+    assert.match(EMPTY_STATE_COPY, /two members/);
     assert.match(EMPTY_STATE_COPY, /Steam or itch\.io/);
   });
 });

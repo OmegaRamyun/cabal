@@ -53,7 +53,7 @@ test("Discover list: default view, remembered choice, sorting and wording", () =
   assert.deepEqual(items.formats.map((i) => i.label), ["Y", "X"]);
   assert.equal(items.rings[0].node.id, "ring:b", "keeps the graph node for opening");
   assert.equal(list.describeRing(1), "1 dev in the ring");
-  assert.equal(list.describeFormat(0), "not run yet");
-  assert.equal(list.describeFormat(2), "run by 2 rings");
+  assert.equal(list.describeFormat(0), "not used yet");
+  assert.equal(list.describeFormat(2), "used by 2 rings");
   assert.deepEqual(list.listItems(null), { rings: [], formats: [] });
 });

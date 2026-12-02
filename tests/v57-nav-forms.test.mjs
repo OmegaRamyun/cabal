@@ -194,7 +194,7 @@ describe('V57 ring page & copy helpers', () => {
     assert.ok(DEMO_BANNER_SHORT.length < 80);
     assert.match(HOME_COPY.ringsLede, /ring/i);
     // V69: the create-format lede is the verbatim subline, no Network mention.
-    assert.match(CREATE_TEMPLATE_COPY.lede, /any ring can try/);
+    assert.match(CREATE_TEMPLATE_COPY.lede, /any ring can use/);
     assert.ok(CREATE_TEMPLATE_COPY.lede.length < 140);
   });
 });

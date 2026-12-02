@@ -66,7 +66,7 @@ export function kickstarterSlots(window, { now = Date.now(), platform = "x" } = 
     [s + 24 * HOUR, "Day two: first-day thanks + what's new"],
     [s + (e - s) / 2, "Mid-campaign: an update, stretch goal or new art"],
     [e - 48 * HOUR, "Final 48 hours: last call"],
-    [e - 3 * HOUR, "Final hours: one more push"],
+    [e - 3 * HOUR, "Final hours: one more post"],
   ];
   return picks.filter(([t]) => t > now).map(([t, note]) => ({ at: new Date(t).toISOString(), platform, note }));
 }

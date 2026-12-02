@@ -28,18 +28,18 @@ export const MOBILE_SHEET_BREAKPOINT = 900;
 export const SHEET_SWIPE_DISMISS_PX = 64;
 
 export const EMPTY_STATE_COPY =
-  "Rings appear here once two devs are in and a real game page (Steam or itch.io) is attached.";
+  "A ring shows here when it has two members and a Steam or itch.io page.";
 
 export const START_RING_ACTION = Object.freeze({
   label: "Start a ring",
   route: "#/rings",
-  help: "Pick one of your game\u2019s posts, invite other devs, and they amplify it in their own words.",
+  help: "Add a post about your game and invite other developers. They share it in their own words.",
 });
 
 export const NEW_TEMPLATE_ACTION = Object.freeze({
   label: "New post format",
   route: "#/campaigns/new",
-  help: "Write a reusable post shape and disclosure line so any ring can pick it up and run it.",
+  help: "Write a post format once, with a disclosure line. Any ring can then use it.",
 });
 
 export const EDGE_LEGEND = Object.freeze([
@@ -49,8 +49,8 @@ export const EDGE_LEGEND = Object.freeze([
 ]);
 
 const EDGE_RELATION_LABELS = Object.freeze({
-  runs: { from: "Runs template", to: "Run by ring" },
-  "shares-member": { from: "Shares a dev", to: "Shares a dev" },
+  runs: { from: "Runs template", to: "Used by ring" },
+  "shares-member": { from: "Shares a member", to: "Shares a member" },
   "shares-tag": { from: "Similar tags", to: "Similar tags" },
 });
 
@@ -667,7 +667,7 @@ export function nodeAtPoint(graph, x, y, opts = {}) {
 
 /**
  * Nodes shown by the Rings/Templates filter chips ('all' | 'ring' | 'format').
- * The chips dim the other kind on the map; the side-panel "Nodes in view"
+ * The chips dim the other kind on the map; the side-panel "On the map now"
  * list is the visible list, so it must filter too — otherwise the tabs
  * look dead. Unknown filters fall back to all nodes.
  */
@@ -894,7 +894,7 @@ export function mount(rootEl, ctx = {}) {
 
   const filtersBar = el(doc, "div", null, "node-view-filters");
   filtersBar.setAttribute("role", "group");
-  filtersBar.setAttribute("aria-label", "Filter nodes by kind");
+  filtersBar.setAttribute("aria-label", "Show only one type");
   const chipSpecs = [
     { key: "all", label: "All" },
     { key: "ring", label: "Rings" },
@@ -980,7 +980,7 @@ export function mount(rootEl, ctx = {}) {
     class: "node-svg",
     viewBox: `${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`,
     role: "region",
-    "aria-label": "Interactive map of rings and campaign templates. Select a node to inspect it.",
+    "aria-label": "Map of rings and post formats. Select a dot to see details.",
   });
   svg.style.touchAction = "none";
   stage.appendChild(svg);
@@ -1474,7 +1474,7 @@ export function mount(rootEl, ctx = {}) {
         el(
           doc,
           "p",
-          "Select a node on the map to inspect its connections and open it. Drag to pan, scroll to zoom.",
+          "Select a dot to see its links and open it. Drag to move the map. Scroll to zoom.",
           "node-panel-summary",
         ),
       );
@@ -1484,13 +1484,13 @@ export function mount(rootEl, ctx = {}) {
       // empty state — reuse EMPTY_STATE_COPY verbatim, don't restate it.
       panel.appendChild(el(doc, "p", EMPTY_STATE_COPY, "node-panel-gate"));
 
-      const quickHeading = el(doc, "p", "Nodes in view", "node-panel-subhead");
+      const quickHeading = el(doc, "p", "On the map now", "node-panel-subhead");
       panel.appendChild(quickHeading);
       const quickList = el(doc, "ul", null, "node-panel-quicklist");
       const inView = visibleNodesForFilter(positionedNodes, activeFilter);
       if (!inView.length) {
         quickList.appendChild(el(doc, "li",
-          activeFilter === "format" ? "No templates in view yet." : "No rings in view yet.",
+          activeFilter === "format" ? "No post formats on the map yet." : "No rings on the map yet.",
           "empty-state"));
       }
       for (const item of inView) {

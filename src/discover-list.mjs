@@ -36,7 +36,7 @@ export function listItems(graph) {
 }
 
 export const describeRing = (w) => `${w} dev${w === 1 ? "" : "s"} in the ring`;
-export const describeFormat = (w) => (w > 0 ? `run by ${w} ring${w === 1 ? "" : "s"}` : "not run yet");
+export const describeFormat = (w) => (w > 0 ? `used by ${w} ring${w === 1 ? "" : "s"}` : "not used yet");
 
 function el(doc, tag, text, cls) {
   const n = doc.createElement(tag);

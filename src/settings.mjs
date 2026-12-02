@@ -49,7 +49,7 @@ export function mount(rootEl, ctx = {}) {
   };
 
   if (ctx.mountRelays) {
-    const s = section("sync", "Sync", "Cabal keeps every member of a ring up to date through the Cabal Relay. It is on by default. You do not need to change anything here.");
+    const s = section("sync", "Sync", "Cabal keeps every member of a ring up to date. You do not need to change anything here.");
     const body = el(doc, "div");
     s.append(body);
     rootEl.append(s);
