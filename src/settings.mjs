@@ -11,7 +11,7 @@ export const DONATE_QR = "assets/donate-qr.svg"; // regenerate with scripts/dona
 export const lightningUri = (addr = LIGHTNING_ADDRESS) => `lightning:${addr}`;
 
 /** Section ids, in page order (tests pin this). Extra sections slot in via ctx. */
-export const SECTIONS = Object.freeze(["sync", "ai", "webrings", "about", "donate"]);
+export const SECTIONS = Object.freeze(["sync", "notify", "ai", "webrings", "about", "donate"]);
 
 function el(doc, tag, props = {}, ...kids) {
   const n = doc.createElement(tag);
@@ -28,6 +28,7 @@ function el(doc, tag, props = {}, ...kids) {
 /**
  * mount(rootEl, ctx):
  *   ctx.mountRelays(el)    → the Nostr sync panel (relays + ring sync)
+ *   ctx.mountNotify(el)    → new-post notifications (V80u)
  *   ctx.mountAi(el)        → optional AI helpers settings (V80f)
  *   ctx.mountWebrings(el)  → Discord webrings (V80r)
  * A section whose mounter is missing is left out.
@@ -53,6 +54,13 @@ export function mount(rootEl, ctx = {}) {
     s.append(body);
     rootEl.append(s);
     ctx.mountRelays(body);
+  }
+  if (ctx.mountNotify) {
+    const s = section("notify", "Notifications");
+    const body = el(doc, "div");
+    s.append(body);
+    rootEl.append(s);
+    ctx.mountNotify(body);
   }
   if (ctx.mountAi) {
     const s = section("ai", "AI helpers (optional)", "Off unless you add your own API key. With a key, Cabal can ask you questions to help you find something to say, and suggest tags for your game. It never writes your posts.");

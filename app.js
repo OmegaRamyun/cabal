@@ -42,6 +42,7 @@ import * as discoverList from './src/discover-list.mjs';
 import * as reminders from './src/reminders.mjs';
 import * as ai from './src/ai.mjs';
 import * as webring from './src/webring.mjs';
+import * as notify from './src/notify.mjs';
 import { mergeSyncedIntoStore } from './src/sync-target.mjs';
 
 const backend = createStore();
@@ -732,6 +733,7 @@ function renderSettings(view) {
   settings.mount(view, {
     storage: globalThis.localStorage,
     mountAi: (el) => ai.mountSettings(el, { storage: globalThis.localStorage }),
+    mountNotify: (el) => notify.mountSettings(el, { storage: globalThis.localStorage }),
     mountWebrings: (el) => webring.mountSettings(el, { storage: globalThis.localStorage, getRings: () => store.campaigns }),
     // All rings at once, so no single member signer: the panel falls back to
     // each ring's campaign key (V81). Same shared backup client as ring pages.
@@ -937,6 +939,34 @@ function renderDemoBanner() {
   });
 }
 
+// V80u: fetch relay updates for every synced ring (not demo, has relays).
+// One client per relay set, reused across ticks; member-key AUTH per ring.
+const backgroundClients = new Map();
+async function backgroundSyncAll() {
+  const configured = nostr.loadRelays(globalThis.localStorage).relays;
+  let list = store.campaigns;
+  let applied = 0;
+  for (const c of list.filter((x) => x && !x.demo)) {
+    const relays = nostr.unionRelays(configured, nostr.getRendezvousRelays(globalThis.localStorage, c.id));
+    if (!relays.length) continue;
+    const k = relays.join(',');
+    if (!backgroundClients.has(k)) backgroundClients.set(k, nostr.createRelayClient({ relays }));
+    const kp = loadMemberKeypair(globalThis.localStorage, c.id);
+    const opts = kp ? { memberSigner: (u, ch) => nostr.authEvent(u, ch, kp.secret) } : {};
+    const r = await nostr.syncCampaign(backgroundClients.get(k), list, c.id, undefined, opts);
+    list = r.campaigns;
+    applied += r.applied || 0;
+  }
+  if (applied > 0) {
+    store.saveCampaigns(mergeSyncedIntoStore(store.campaigns, list, null));
+    // Show the new posts on the open ring page, unless the person is typing.
+    const p = parseHash(window.location.hash);
+    const view = document.querySelector('#view');
+    const typing = document.activeElement?.matches?.('input, textarea, select, [contenteditable]');
+    if (p.view === 'campaign' && view && !typing) renderCampaign(view, p.campaignId, { sync: false });
+  }
+}
+
 function start() {
   // V61: no cold-load demo seeding — demo loads only on opt-in
   // (first-run screen's "See a demo ring").
@@ -947,6 +977,22 @@ function start() {
     getRings: () => store.campaigns,
     toast: (msg) => navChrome.showToast(msg, { durationMs: 8000 }),
     onOpen: (id) => { window.location.hash = `#/campaign/${encodeURIComponent(id)}`; },
+  });
+  // V80u: new-post notifications. Background-fetches synced rings while
+  // Cabal is open; the ring on screen is marked seen without a toast.
+  notify.startWatcher({
+    getRings: () => store.campaigns,
+    getMe: () => store.me,
+    syncAll: backgroundSyncAll,
+    getQuietRingId: () => {
+      const p = parseHash(window.location.hash);
+      return p.view === 'campaign' || p.view === 'composer' ? p.campaignId : null;
+    },
+    toast: (msg) => navChrome.showToast(msg, { durationMs: 8000 }),
+    onOpen: (id) => {
+      const target = id ? `#/campaign/${encodeURIComponent(id)}` : '#/';
+      if (window.location.hash === target) route(); else window.location.hash = target;
+    },
   });
   // Auto-updater: version.json baseline at load, 60s poll + focus/visible
   // re-checks, banner only — never a forced reload (see src/updater.mjs).
