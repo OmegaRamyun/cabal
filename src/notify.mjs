@@ -10,7 +10,7 @@
 
 export const SETTINGS_KEY = "cabal.v2.notify";
 export const SEEN_KEY = "cabal.v2.notifySeen";
-export const INTERVAL_MS = 2 * 60 * 1000;
+export const INTERVAL_MS = 5 * 60 * 1000;
 const MAX_SEEN = 5000;
 
 const hkey = (h) => String(h ?? "").trim().replace(/^@/, "").toLowerCase();
@@ -157,7 +157,7 @@ export function mountSettings(rootEl, { storage = globalThis.localStorage } = {}
       : "On, in-app only.";
     const note = doc.createElement("p");
     note.className = "explainer";
-    note.textContent = "Cabal checks your synced rings every 2 minutes while it's open in a tab. Nothing is checked once you close it.";
+    note.textContent = "Cabal checks your synced rings every 5 minutes while it's open in a tab. Nothing is checked once you close it.";
     rootEl.append(status, note);
   };
   render();
