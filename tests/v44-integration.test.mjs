@@ -43,36 +43,40 @@ describe('V44 key generation on creation', () => {
 });
 
 describe('V44 shareLinkFor (spec §14)', () => {
-  test('unpublished ring shares the whole-payload link (offline fallback)', () => {
+  // Dec 2: short links are the default. The payload link is only for a ring
+  // with nowhere to sync (no relays) or no key and not published.
+  test('ring with no relays at all shares the whole-payload link (sync off)', () => {
     const c = makeRing();
     const share = shareLinkFor(c, baseUrl);
     assert.ok(share.url.startsWith(baseUrl + '#c=eyJ'), `payload link, got ${share.url.slice(0, 60)}`);
-    assert.ok(!share.url.includes('naddr1'), 'no naddr before first publish');
-    // The key rides in the fragment, never in the payload JSON.
     assert.ok(share.url.includes('&k='), 'key in its own fragment param');
-    // Dec 2: a keyed unpublished ring offers "Make a short link" (muted note).
-    assert.equal(share.noteClass, 'muted');
-    assert.equal(share.canShorten, true);
+    assert.match(share.note, /Sync is off/);
   });
-  test('published ring shares the short link (compact #j= since Dec 2)', () => {
+  test('unpublished ring with a relay already gets the short link (pending upload)', () => {
+    const c = makeRing();
+    const share = shareLinkFor(c, baseUrl, ['wss://relay.damus.io']);
+    assert.ok(share.url.startsWith(baseUrl + '#j='), share.url.slice(0, 60));
+    assert.equal(share.pending, true);
+    assert.match(share.note, /Uploading/);
+  });
+  test('published ring shares the short link', () => {
     const c = makeRing();
     c.nostr = { createdAt: 1700000000 };
     const share = shareLinkFor(c, baseUrl, ['wss://relay.damus.io']);
     assert.ok(share.url.startsWith(baseUrl + '#j='), `compact link, got ${share.url.slice(0, 60)}`);
-    assert.equal(share.note, 'Short link — opens the ring from the relay.');
-    assert.equal(share.noteClass, 'muted');
+    assert.equal(share.pending, false);
     const parsed = parseCampaignLinkFragment(share.url);
     assert.equal(parsed.campaignId, c.id);
     assert.equal(parsed.key, c.key);
     assert.deepEqual(parsed.relays, ['wss://relay.damus.io']);
   });
-  test('published but keyless (read-only) ring stays on the payload link', () => {
+  test('published but keyless (read-only) ring shares a keyless relay link', () => {
     const c = makeRing();
     delete c.key;
     c.nostr = { createdAt: 1700000000, pubkey: 'b'.repeat(64) };
     const share = shareLinkFor(c, baseUrl);
-    assert.ok(share.url.includes('#c=eyJ'), 'read-only ring never shares a keyed short link');
-    assert.ok(!share.url.includes('&k='));
+    assert.ok(share.url.includes('#c=naddr1'), 'view-only naddr link');
+    assert.ok(!share.url.includes('&k='), 'never a key it does not have');
   });
   test('never throws on junk input', () => {
     assert.doesNotThrow(() => shareLinkFor(null, baseUrl));

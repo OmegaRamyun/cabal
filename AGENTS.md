@@ -10,6 +10,7 @@ Design contract: REDESIGN-BRIEF.md. v0.2 queue: tasks/INDEX.md (V20–V26).
   http://localhost:8000
 - Tests: `npm test` (runs `node --test "tests/**/*.test.mjs"` — the bare `node --test tests/` form fails on Node 24, which treats `tests/` as a file path)
 - No build step. No framework. No runtime npm dependencies.
+- Invite links: the short `#j=<ring id>.<key>` link is the default (Cade, Dec 2). Opening a ring page uploads an unpublished keyed ring to the relay (encrypted) by itself, turning on the suggested relay if sync was never set up; a relay list the person emptied is respected and then the whole-ring `#c=` link is used. Old `#c=` links always still open.
 - Hosting: Cloudflare Worker `cabal` (static assets, `wrangler.jsonc`), auto-deployed from `main`. `.assetsignore` keeps non-site files out of the upload; `_headers` sets the CSP. A new host the app calls must be added to `connect-src` in `_headers` (`tests/v80-cloudflare.test.mjs` checks this).
 
 ## Stack

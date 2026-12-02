@@ -265,16 +265,25 @@ function getBackupClient() {
 }
 
 /**
- * Dec 2: "Make a short link". The person tapped it, which is the consent to
- * use the relay: turn on the suggested relay if sync was never set up,
- * publish the ring (encrypted), save the stamp, and re-render so the share
- * link becomes the compact #j= form. Throws a plain-English Error.
+ * Dec 2: short links are the default, so every ring with a key lives on the
+ * relay. When a ring page opens and the ring isn't published yet, upload it
+ * (encrypted) in the background: turn on the suggested relay if sync was
+ * never set up (a deliberately emptied relay list is respected), publish,
+ * save the stamp, and re-render so the share box drops its "Uploading" note.
+ * One attempt per ring per session; the Sync panel can always retry.
  */
-async function publishForShortLink(view, campaignId) {
+const ensureOnRelayTried = new Set();
+async function ensureOnRelay(view, campaignId) {
+  if (ensureOnRelayTried.has(campaignId)) return;
   const st = globalThis.localStorage;
   let campaign = store.campaigns.find((c) => c.id === campaignId);
-  if (!campaign || !nostr.hasCampaignKey(campaign)) throw new Error('Only a ring you can write to can get a short link.');
-  if (!nostr.loadRelays(st).relays.length) nostr.useDefaultRelays(st);
+  if (!campaign || campaign.demo || !nostr.hasCampaignKey(campaign) || nostr.isPublished(campaign)) return;
+  const myHandle = String(store.me?.handle ?? '').replace(/^@/, '').toLowerCase();
+  if (myHandle && (campaign.removedMembers ?? []).some((r) => String(r?.handle ?? '').replace(/^@/, '').toLowerCase() === myHandle)) return;
+  const relayInfo = nostr.loadRelays(st);
+  if (relayInfo.configured && !relayInfo.relays.length) return; // sync deliberately off
+  ensureOnRelayTried.add(campaignId);
+  if (!relayInfo.configured) nostr.useDefaultRelays(st);
   const relays = nostr.unionRelays(nostr.loadRelays(st).relays, nostr.getRendezvousRelays(st, campaignId));
   const ensured = ensureMemberInDoc(campaign, st);
   campaign = ensured.campaign;
@@ -283,12 +292,17 @@ async function publishForShortLink(view, campaignId) {
   const client = nostr.createRelayClient({ relays });
   try {
     const res = await nostr.publishCampaign(client, campaign, { handle: store.me?.handle, memberSigner, memberKeypair: kp, backupClient: getBackupClient() });
-    if (!res?.campaign) throw new Error('Couldn\u2019t reach the relay. The long link still works; try again in a minute.');
+    if (!res?.campaign) return;
     store.saveCampaigns(mergeSyncedIntoStore(store.campaigns, [res.campaign], campaign));
+  } catch (e) {
+    console.warn('Cabal: background upload to the relay failed; the Sync panel can retry.', e);
+    return;
   } finally {
     try { client.close(); } catch { /* ignore */ }
   }
-  if (view) renderCampaign(view, campaignId, { sync: false });
+  const p = parseHash(window.location.hash);
+  const typing = document.activeElement?.matches?.('input, textarea, select, [contenteditable]');
+  if (view && p.view === 'campaign' && p.campaignId === campaignId && !typing) renderCampaign(view, campaignId, { sync: false });
 }
 
 function renderSyncPanel(campaign, { notice } = {}) {
@@ -385,7 +399,6 @@ function renderCampaign(view, id, opts = {}) {
       store,
       navigate,
       campaign,
-      publishForShortLink: (id) => publishForShortLink(view, id),
       onTabChange: (tab) => {
         const extras = document.querySelector('#campaign-extras');
         if (extras) extras.hidden = tab !== 'sync';
@@ -443,6 +456,8 @@ function renderCampaign(view, id, opts = {}) {
       },
     });
     if (opts.sync !== false) renderSyncPanel(campaign, { notice: opts.notice });
+    // Dec 2: short links are the default: make sure the ring is on the relay.
+    void ensureOnRelay(view, campaign.id);
   });
 }
 

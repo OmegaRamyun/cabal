@@ -49,14 +49,14 @@ test("old #c= links still parse (naddr and long JSON routes)", () => {
   assert.equal(parseHash("#c=eyJ").view, "link");
 });
 
-test("share link: published ring gets the compact link; unpublished can be shortened", () => {
+test("share link: short by default; payload only when sync is off", () => {
   const pub = shareLinkFor(published(), BASE, [...N.DEFAULT_RELAYS]);
   assert.ok(pub.url.startsWith(`${BASE}#j=`));
-  assert.equal(pub.canShorten, false);
-  const local = shareLinkFor(ring(), BASE, []);
-  assert.ok(local.url.includes("#c="), "long payload link until published");
-  assert.equal(local.canShorten, true);
-  assert.match(local.note, /Make a short link/);
-  const readOnly = shareLinkFor(ring({ key: undefined }), BASE, []);
-  assert.equal(readOnly.canShorten, false);
+  assert.equal(pub.pending, false);
+  const local = shareLinkFor(ring(), BASE, [...N.DEFAULT_RELAYS]);
+  assert.ok(local.url.startsWith(`${BASE}#j=`), "unpublished ring still shares the short link");
+  assert.equal(local.pending, true);
+  const off = shareLinkFor(ring(), BASE, []);
+  assert.ok(off.url.includes("#c="), "no relays anywhere: the whole ring rides in the link");
+  assert.match(off.note, /Sync is off/);
 });

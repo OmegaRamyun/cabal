@@ -247,26 +247,30 @@ export function hasQuotablePost(campaign) {
  * muted note (.ring-share-note) instead of a bold red error.
  */
 export function shareLinkFor(campaign, baseUrl = '', relays = []) {
-  const payload = encodeCampaignLink(campaign, baseUrl);
-  let url = payload.url;
-  let note = payload.long ? 'This link is long — some chat apps may trim it.' : '';
-  let noteClass = 'form-error';
+  // Dec 2: the short #j= link is the default for every ring with a key.
+  // The app uploads the ring to the relay by itself (ensureOnRelay), so a
+  // ring that isn't there yet is "pending" for a moment. The whole-ring
+  // payload link is only for rings with nowhere to sync (every relay
+  // removed) or no key (read-only, unpublished).
+  const published = Boolean(campaign?.nostr?.createdAt);
+  const hasRelay = (relays ?? []).length > 0;
   try {
-    if (campaign?.nostr?.createdAt && nostrModel.hasCampaignKey(campaign)) {
-      // Dec 2: compact #j= link (id + key; relay only when non-default).
-      url = baseUrl + nostrModel.compactLinkFragment(campaign, relays);
-      note = 'Short link — opens the ring from the relay.';
-      noteClass = 'muted';
-      return { url, note, noteClass, canShorten: false };
+    if (nostrModel.hasCampaignKey(campaign) && (published || hasRelay)) {
+      const url = baseUrl + nostrModel.compactLinkFragment(campaign, relays);
+      return published
+        ? { url, note: '', noteClass: 'muted', pending: false }
+        : { url, note: 'Uploading your ring to the relay so this link opens for others\u2026', noteClass: 'muted', pending: true };
     }
-  } catch { /* keep the payload link */ }
-  // Unpublished ring with a key: one tap puts it on the relay, then the link is short.
-  const canShorten = nostrModel.hasCampaignKey(campaign);
-  if (canShorten) {
-    note = 'Long link: the whole ring is inside it. Make a short link to put the ring (encrypted) on the Cabal relay.';
-    noteClass = 'muted';
-  }
-  return { url, note, noteClass, canShorten };
+    if (!nostrModel.hasCampaignKey(campaign) && published && nostrModel.campaignPubkey(campaign)) {
+      // Read-only ring on the relay: a keyless naddr link (view only).
+      return { url: baseUrl + nostrModel.campaignLinkFragment(campaign, relays), note: '', noteClass: 'muted', pending: false };
+    }
+  } catch { /* fall back to the payload link */ }
+  const payload = encodeCampaignLink(campaign, baseUrl);
+  const note = nostrModel.hasCampaignKey(campaign)
+    ? 'Sync is off (no relays), so this link carries the whole ring. Add a relay in Settings for a short link.'
+    : (payload.long ? 'This link is long \u2014 some chat apps may trim it.' : '');
+  return { url: payload.url, note, noteClass: 'muted', pending: false };
 }
 
 /**
@@ -701,11 +705,14 @@ function renderPostActionHtml(post, alreadyMember, me) {
   </form>`;
 }
 
-async function copyShareUrl(url, doc) {
+async function copyShareUrl(url, doc, pending = false) {
+  const copied = pending
+    ? 'Invite link copied. Your ring is still uploading; the link opens for others once it\u2019s on the relay.'
+    : 'Invite link copied';
   try {
     if (navigator?.clipboard?.writeText) {
       await navigator.clipboard.writeText(url);
-      showToast('Invite link copied', { doc });
+      showToast(copied, { doc });
       return true;
     }
   } catch { /* fallback below */ }
@@ -719,7 +726,7 @@ async function copyShareUrl(url, doc) {
     tmp.select();
     doc.execCommand('copy');
     tmp.remove();
-    showToast('Invite link copied', { doc });
+    showToast(copied, { doc });
     return true;
   } catch {
     showToast('Could not copy link — open Show raw link to copy manually', { doc });
@@ -847,7 +854,8 @@ export function mount(rootEl, ctx) {
     // different relay must find the ring from the link alone. Deduped:
     // an adopted rendezvous relay is usually already in the configured list.
     const rendezvous = nostrModel.getRendezvousRelays(campaign.id);
-    const share = shareLinkFor(campaign, baseUrl, [...new Set([...rendezvous, ...relayConfig.relays])]);
+    const shareRelays = relayConfig.configured ? relayConfig.relays : [...nostrModel.DEFAULT_RELAYS];
+    const share = shareLinkFor(campaign, baseUrl, [...new Set([...rendezvous, ...shareRelays])]);
     const stack = memberStackSummary(campaign.members || [], 4);
     const showInvitePrompt = shouldShowInvitePrompt(campaign);
     const showTemplates = shouldShowTemplatesSection(campaign);
@@ -1031,7 +1039,7 @@ export function mount(rootEl, ctx) {
             <input type="text" readonly class="ring-invite-prompt-input" id="ring-invite-prompt-link" value="${esc(share.url)}" aria-label="Ring invite link">
             <button type="button" id="ring-invite-prompt-copy" class="primary btn-sm">${NAV_ICONS.copy}<span>Copy invite link</span></button>
           </div>
-          ${share.note ? `<p class="ring-share-note">${esc(share.note)}${share.canShorten ? ' <button type="button" class="btn-sm" data-make-short>Make a short link</button>' : ''}</p>` : ''}
+          ${share.note ? `<p class="ring-share-note">${esc(share.note)}</p>` : ''}
         </aside>`
       : '';
 
@@ -1172,7 +1180,7 @@ export function mount(rootEl, ctx) {
             <div class="ring-share-actions">
               <button type="button" id="campaign-share-copy" class="btn-md">${NAV_ICONS.copy}<span>Copy invite link</span></button>
             </div>
-            ${share.note ? `<p class="ring-share-note">${esc(share.note)}${share.canShorten ? ' <button type="button" class="btn-sm" data-make-short>Make a short link</button>' : ''}</p>` : ''}
+            ${share.note ? `<p class="ring-share-note">${esc(share.note)}</p>` : ''}
             <details class="share-raw-details">
               <summary>Show raw link</summary>
               <input type="text" readonly value="${esc(share.url)}" id="campaign-share-link" aria-label="Ring invite link">
@@ -1203,12 +1211,12 @@ export function mount(rootEl, ctx) {
     const doc = rootEl.ownerDocument;
     const headerShareBtn = rootEl.querySelector('#ring-header-share');
     if (headerShareBtn) {
-      headerShareBtn.addEventListener('click', () => copyShareUrl(share.url, doc));
+      headerShareBtn.addEventListener('click', () => copyShareUrl(share.url, doc, share.pending));
     }
     const wireCopyBtn = (btn) => {
       if (!btn) return;
       btn.addEventListener('click', async () => {
-        const ok = await copyShareUrl(share.url, doc);
+        const ok = await copyShareUrl(share.url, doc, share.pending);
         const span = btn.querySelector('span');
         if (ok && span) {
           span.textContent = 'Copied!';
@@ -1403,21 +1411,6 @@ export function mount(rootEl, ctx) {
         const url = btn.dataset.copyLink;
         try { await navigator.clipboard.writeText(url); showToast('Link copied', { doc: rootEl.ownerDocument }); }
         catch { showToast('Copy failed — select the link and copy it by hand', { doc: rootEl.ownerDocument }); }
-      });
-    });
-    // Dec 2: "Make a short link" — publish the ring (encrypted) to the relay,
-    // then re-render: the share link becomes the compact #j= form.
-    rootEl.querySelectorAll('[data-make-short]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        if (typeof ctx?.publishForShortLink !== 'function') return;
-        rootEl.querySelectorAll('[data-make-short]').forEach((b) => { b.disabled = true; b.textContent = 'Publishing\u2026'; });
-        try {
-          await ctx.publishForShortLink(campaign.id);
-          showToast('Short link ready', { doc: rootEl.ownerDocument });
-        } catch (err) {
-          rootEl.querySelectorAll('[data-make-short]').forEach((b) => { b.disabled = false; b.textContent = 'Make a short link'; });
-          showToast(err?.message || 'Couldn\u2019t reach the relay. The long link still works.', { doc: rootEl.ownerDocument });
-        }
       });
     });
     // V80r: Discord board + post cards (human taps only).
