@@ -496,8 +496,8 @@ function renderComposer(view, id) {
     const checks = document.createElement('ul');
     checks.className = 'prepost-checks';
     for (const t of [
-      'In your own words: the meter above warns if it reads too close to the original.',
-      'Says you know the dev or are in a ring with them (the disclosure line).',
+      'In your own words: the meter warns you if your text is too close to the original.',
+      'Says that you know the developer or share a ring with them (the disclosure line).',
       'Quotes or links the original post instead of copying it.',
     ]) {
       const li = document.createElement('li');
@@ -553,14 +553,14 @@ async function loadFormatUsage(formatIds) {
     usageCache = res.usage;
     usageNoteCache =
       res.relaysAnswered === 0
-        ? "Couldn't reach the relays — usage counts hidden."
+        ? "Cabal cannot connect to the relay, so usage counts are hidden."
         : res.relaysAnswered < res.relaysTotal
           ? `${popularity.popularityNote()} Some relays didn't answer, so counts are partial.`
           : popularity.popularityNote();
     return usageCache;
   } catch {
     usageCache = new Map();
-    usageNoteCache = "Couldn't reach the relays — usage counts hidden.";
+    usageNoteCache = "Cabal cannot connect to the relay, so usage counts are hidden.";
     return usageCache;
   } finally {
     try { client.close(); } catch { /* ignore */ }
@@ -883,7 +883,7 @@ async function route() {
       // title: missing; ...") — never show it. Human copy; the detail
       // stays in the console for debugging.
       if (error) console.warn('Cabal: invite link could not be decoded:', error);
-      view.innerHTML = '<p class="form-error">That invite link didn&rsquo;t open &mdash; it looks incomplete or mistyped. Ask the person who sent it for a fresh link.</p>';
+      view.innerHTML = '<p class="form-error">That invite link does not work. Part of it may be missing. Ask the person who sent it for a new link.</p>';
       const holder = document.createElement('div');
       view.appendChild(holder);
       home.mount(holder, { store, navigate });

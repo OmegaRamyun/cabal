@@ -122,7 +122,7 @@ test("Campaigns view: New post format button + explainer, calls onNewTemplate or
   mountDiscovery(root, { campaigns: [], formats: [], onNewTemplate: () => n++ });
   const btn = root.all("button").find((b) => b.textContent === NEW_TEMPLATE_LABEL);
   assert.ok(btn);
-  assert.ok(root.textContent.includes("any ring can pick it up"));
+  assert.ok(root.textContent.includes("Any ring can then use it"));
   btn.fire("click");
   assert.equal(n, 1);
 
@@ -137,7 +137,7 @@ test("Campaigns view: New post format button + explainer, calls onNewTemplate or
 test("Rings view copy: 'Start a ring' with a one-line what-it-is and what-happens-next", () => {
   assert.equal(START_RING.button, "Start a ring");
   assert.match(START_RING.help, /ring is/);
-  assert.match(START_RING.help, /pick your game/);
-  assert.match(START_RING.help, /invite the ring/);
-  assert.match(START_RING.help, /amplify/);
+  assert.match(START_RING.help, /add a post about your game/);
+  assert.match(START_RING.help, /invite other developers/);
+  assert.match(START_RING.help, /in their own words/);
 });

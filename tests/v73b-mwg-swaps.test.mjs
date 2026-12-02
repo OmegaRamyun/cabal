@@ -102,7 +102,7 @@ test("layoutWithLabels: same positions regardless of input order, input not muta
 test("first-run pitch line: no em dash, still the same pitch", () => {
   const sentence = FIRST_RUN_COPY.sentence;
   assert.ok(!sentence.includes("—"), "pitch line must not contain an em dash");
-  assert.match(sentence, /^Cabal:/);
-  assert.match(sentence, /small rings of indie devs boost each other’s posts, in their own words/);
-  assert.match(sentence, /No accounts\.$/);
+  assert.match(sentence, /^Cabal helps small groups of indie developers/);
+  assert.match(sentence, /in their own words/);
+  assert.match(sentence, /You do not need an account\.$/);
 });

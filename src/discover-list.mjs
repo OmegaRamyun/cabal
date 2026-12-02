@@ -83,8 +83,8 @@ export function mount(rootEl, ctx = {}) {
     }
     section.appendChild(ul);
   };
-  renderGroup("Rings", rings, describeRing, "No rings to join yet. Start one and share the link.");
-  renderGroup("Post formats", formats, describeFormat, "No post formats yet.");
+  renderGroup("Rings", rings, describeRing, "There are no rings to join yet. Start one and share the link.");
+  renderGroup("Post formats", formats, describeFormat, "There are no post formats yet.");
   if (ctx.onStartRing) {
     const start = el(doc, "button", "Start a ring", "primary");
     start.type = "button";

@@ -96,11 +96,11 @@ export function scoreDraft(draft, campaign, me, post) {
 export function gateMessage(result) {
   const verdict = result?.verdict ?? 'pass';
   if (verdict === 'warn') {
-    return { verdict, text: 'This post is very similar! Rewrite in your own words?' };
+    return { verdict, text: 'Your text is very close to the original. Write it in your own words.' };
   }
   if (verdict === 'review') {
     const pct = Math.round((result.score ?? 0) * 100);
-    return { verdict, text: `Similarity ${pct}% — check it reads as your own words.` };
+    return { verdict, text: `${pct}% similar to the original. Make sure it sounds like you.` };
   }
   return { verdict, text: 'Looks like your own words.' };
 }
@@ -134,8 +134,8 @@ export function confirmPosted({ prompt, onPosted }) {
   return { posted: true, quoteUrl };
 }
 
-export const NOTHING_RECORDED_COPY = 'Nothing recorded — add your quote first.';
-export const POSTED_RECORDED_COPY = 'Recorded — thanks for posting.';
+export const NOTHING_RECORDED_COPY = 'Nothing saved. Write your quote-post first.';
+export const POSTED_RECORDED_COPY = 'Saved. Thank you for posting.';
 
 /**
  * V77 — the "I posted it" step for the inline URL field, as a pure
@@ -263,7 +263,7 @@ export function mount(rootEl, ctx = {}) {
     ideasOut.setAttribute('aria-live', 'polite');
     ideasBtn.addEventListener('click', async () => {
       ideasBtn.disabled = true;
-      ideasOut.textContent = 'Thinking of questions…';
+      ideasOut.textContent = 'Getting questions…';
       try {
         const qs = await ai.ideaQuestions(ctx.campaign, post, { storage: ctx.storage ?? globalThis.localStorage });
         ideasOut.textContent = '';
@@ -275,7 +275,7 @@ export function mount(rootEl, ctx = {}) {
         for (const q of qs) { const li = doc.createElement('li'); li.textContent = q; ul.append(li); }
         ideasOut.append(lead, ul);
       } catch (err) {
-        ideasOut.textContent = err?.message || 'The AI helper failed. Try again.';
+        ideasOut.textContent = err?.message || 'The AI helper did not answer. Try again.';
       } finally {
         ideasBtn.disabled = false;
       }
@@ -349,7 +349,7 @@ export function mount(rootEl, ctx = {}) {
     const draft = textarea.value;
     if (!draft.trim()) {
       warning.dataset.verdict = 'pass';
-      warning.textContent = 'Write your quote-post in your own words — the gate checks it as you type.';
+      warning.textContent = 'Write your quote-post in your own words. Cabal checks it while you type.';
     } else {
       const result = scoreDraft(draft, campaign, me, post);
       const msg = gateMessage(result);

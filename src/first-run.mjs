@@ -6,13 +6,13 @@
 
 export const FIRST_RUN_COPY = Object.freeze({
   sentence:
-    "Cabal: small rings of indie devs boost each other’s posts, in their own words. No accounts.",
+    "Cabal helps small groups of indie developers share each other’s posts, each in their own words. You do not need an account.",
   startRing: "Start a ring",
   haveInvite: "I have an invite link",
   seeDemo: "See a demo ring",
   invitePlaceholder: "Paste your invite link here",
   inviteGo: "Open invite",
-  inviteError: "That doesn’t look like a Cabal invite link. It should contain #c=…",
+  inviteError: "That is not a Cabal invite link. Copy the whole link from the message you got.",
 });
 
 // CSS hooks for the coordinator (listed in tasks/V61-first-run.md).

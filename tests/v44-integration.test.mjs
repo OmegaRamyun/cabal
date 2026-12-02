@@ -57,7 +57,7 @@ describe('V44 shareLinkFor (spec §14)', () => {
     const share = shareLinkFor(c, baseUrl, ['wss://relay.damus.io']);
     assert.ok(share.url.startsWith(baseUrl + '#j='), share.url.slice(0, 60));
     assert.equal(share.pending, true);
-    assert.match(share.note, /Uploading/);
+    assert.match(share.note, /uploading/);
   });
   test('published ring shares the short link', () => {
     const c = makeRing();

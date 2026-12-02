@@ -243,7 +243,7 @@ describe('V63 — 1-member invite prompt, empty templates hidden, centered colum
     assert.equal(shouldShowInvitePrompt(twoDevRing), false);
     assert.equal(shouldShowInvitePrompt({ ...soloRing, members: [] }), false);
     assert.equal(shouldShowInvitePrompt(null), false);
-    assert.equal(INVITE_PROMPT_COPY, 'Your ring is live. It needs other devs.');
+    assert.equal(INVITE_PROMPT_COPY, 'Your ring is ready. Invite other developers.');
   });
 
   test('shouldShowTemplatesSection hides empty block on new 1-member rings', () => {

@@ -62,9 +62,9 @@ export const PLATFORM_LABELS = Object.freeze({
 });
 
 export const PASS_IT_ON_COPY =
-  'A ringmate’s post travels further when a real reader passes it on. If one speaks to you, open it and share its link in your own #Ring channel or wherever your people gather. Only what you genuinely like — never an obligation, never a count.';
+  'A post reaches more people when a real reader shares it. If you like a ringmate’s post, share its link in your own community, for example a #ring channel. Share only what you really like. Nobody keeps count.';
 
-export const INVITE_PROMPT_COPY = 'Your ring is live. It needs other devs.';
+export const INVITE_PROMPT_COPY = 'Your ring is ready. Invite other developers.';
 export const RING_COLUMN_CLASS = 'campaign-page--centered';
 
 /** V63: pin the invite prompt card at the top when a ring has exactly 1 member. */
@@ -259,7 +259,7 @@ export function shareLinkFor(campaign, baseUrl = '', relays = []) {
       const url = baseUrl + nostrModel.compactLinkFragment(campaign, relays);
       return published
         ? { url, note: '', noteClass: 'muted', pending: false }
-        : { url, note: 'Uploading your ring to the relay so this link opens for others\u2026', noteClass: 'muted', pending: true };
+        : { url, note: 'Cabal is uploading your ring. The link opens for others when the upload is done.', noteClass: 'muted', pending: true };
     }
     if (!nostrModel.hasCampaignKey(campaign) && published && nostrModel.campaignPubkey(campaign)) {
       // Read-only ring on the relay: a keyless naddr link (view only).
@@ -268,8 +268,8 @@ export function shareLinkFor(campaign, baseUrl = '', relays = []) {
   } catch { /* fall back to the payload link */ }
   const payload = encodeCampaignLink(campaign, baseUrl);
   const note = nostrModel.hasCampaignKey(campaign)
-    ? 'Sync is off (no relays), so this link carries the whole ring. Add a relay in Settings for a short link.'
-    : (payload.long ? 'This link is long \u2014 some chat apps may trim it.' : '');
+    ? 'Sync is off, so this link holds the whole ring. To get a short link, turn on the Cabal Relay in Settings.'
+    : (payload.long ? 'This link is long. Some chat apps can cut it short.' : '');
   return { url: payload.url, note, noteClass: 'muted', pending: false };
 }
 
@@ -683,7 +683,7 @@ function renderPostActionHtml(post, alreadyMember, me) {
     <details class="assist-numbers">
       <summary>${mine.stats ? 'Update your numbers' : 'Add your numbers'}</summary>
       <form class="cabal-form assist-numbers-form" data-stats-post="${esc(post.id)}">
-        <p class="explainer">From your own post's analytics (X, Threads, Reddit…). Shown to the ring as self-reported. Bluesky posts are counted automatically.</p>
+        <p class="explainer">Copy these from your post’s statistics on X, Threads or Reddit. The ring sees them as self-reported. Cabal counts Bluesky posts by itself.</p>
         <div class="assist-numbers-grid">${field('views', 'Views')}${field('likes', 'Likes')}${field('reposts', 'Reposts')}${field('replies', 'Replies')}</div>
         <div class="cabal-form-footer"><button type="submit" class="btn-sm">Save numbers</button></div>
       </form>
@@ -707,7 +707,7 @@ function renderPostActionHtml(post, alreadyMember, me) {
 
 async function copyShareUrl(url, doc, pending = false) {
   const copied = pending
-    ? 'Invite link copied. Your ring is still uploading; the link opens for others once it\u2019s on the relay.'
+    ? 'Invite link copied. Your ring is still uploading. The link opens for others when the upload is done.'
     : 'Invite link copied';
   try {
     if (navigator?.clipboard?.writeText) {
@@ -729,7 +729,7 @@ async function copyShareUrl(url, doc, pending = false) {
     showToast(copied, { doc });
     return true;
   } catch {
-    showToast('Could not copy link — open Show raw link to copy manually', { doc });
+    showToast('Cabal cannot copy the link. Open Show raw link and copy it yourself.', { doc });
     return false;
   }
 }
@@ -823,7 +823,7 @@ export function mount(rootEl, ctx) {
     teardownComposers();
     if (!campaign) {
       rootEl.innerHTML =
-        '<section class="campaign-page"><p class="empty-state">No ring here — open one from a link or from Home.</p></section>';
+        '<section class="campaign-page"><p class="empty-state">There is no ring here. Open a ring from an invite link or from Home.</p></section>';
       return;
     }
 
@@ -947,7 +947,7 @@ export function mount(rootEl, ctx) {
                 <p class="form-error" data-ks-error hidden></p>
                 <div class="cabal-form-footer"><button type="submit" class="btn-sm">Save dates</button></div>
               </form>
-            </details>` : (phase.id === 'unset' ? '<p class="muted">The ring\u2019s creator hasn\u2019t set the campaign dates yet.</p>' : '')}
+            </details>` : (phase.id === 'unset' ? '<p class="muted">The ring’s creator has not set the campaign dates yet.</p>' : '')}
         </section>`
       : '';
     // V80l: this member's own tracking links (Kickstarter ref tag, Steam UTM).
@@ -955,7 +955,7 @@ export function mount(rootEl, ctx) {
     const trackingHtml = myLinks.length
       ? `<section class="ring-tracking" aria-label="Your tracking links">
           <h3 class="section-eyebrow">Your tracking links</h3>
-          <p class="explainer">Use these in your posts. They credit you, so the dev's own Kickstarter and Steam stats show which ringmate sent people.</p>
+          <p class="explainer">Use these links in your posts. They show your name in the developer’s Kickstarter and Steam statistics, so the developer can see who sent each visitor.</p>
           <ul class="tracking-links">${myLinks.map((l) => `<li><span class="tracking-label">${esc(l.label)}</span> <code class="tracking-url">${esc(l.url)}</code> <button type="button" class="btn-sm" data-copy-link="${esc(l.url)}">Copy</button></li>`).join('')}</ul>
         </section>`
       : '';
@@ -994,7 +994,7 @@ export function mount(rootEl, ctx) {
     }).join('');
     const planHtml = `<section class="ring-plan" aria-label="Post plan">
         <h3 class="section-eyebrow">Plan</h3>
-        ${plan.length ? `<ul class="plan-slots">${planRows}</ul>` : '<p class="muted">No posts planned yet. Pick times so the ring posts together, not all at once.</p>'}
+        ${plan.length ? `<ul class="plan-slots">${planRows}</ul>` : '<p class="muted">No posts planned yet. Add times so members know when to post.</p>'}
         ${alreadyMember ? `<details class="plan-add">
             <summary>Plan a post</summary>
             <form class="cabal-form" data-plan-add>
@@ -1009,7 +1009,7 @@ export function mount(rootEl, ctx) {
           </details>` : ''}
         ${suggestKs ? '<button type="button" class="btn-sm" data-plan-suggest-ks>Add suggested Kickstarter posts</button>' : ''}
         ${alreadyMember && canNotify ? '<button type="button" class="btn-sm" data-plan-notify>Turn on reminders</button>' : ''}
-        ${plan.length ? '<p class="explainer">Reminders show while Cabal is open in a tab.</p>' : ''}
+        ${plan.length ? '<p class="explainer">Reminders show only while Cabal is open in a tab.</p>' : ''}
       </section>`;
     const canAdopt = canAdoptTemplate(campaign, me);
     const templateChips = runningTemplateChips(campaign, allKnownFormats(), me);
@@ -1017,7 +1017,7 @@ export function mount(rootEl, ctx) {
       ? `<section class="ring-templates" aria-label="Ring templates">
           <div class="ring-templates-head">
             <h3 class="section-eyebrow">Templates</h3>
-            ${canAdopt ? '<button type="button" id="ring-adopt-template-btn" class="btn-sm">Browse &amp; adopt template</button>' : ''}
+            ${canAdopt ? '<button type="button" id="ring-adopt-template-btn" class="btn-sm">Find a template</button>' : ''}
           </div>
           ${
             templateChips.length
@@ -1029,7 +1029,7 @@ export function mount(rootEl, ctx) {
                     </li>`,
                   )
                   .join('')}</ul>`
-              : '<p class="ring-templates-empty">No templates running yet.</p>'
+              : '<p class="ring-templates-empty">This ring uses no templates yet.</p>'
           }
         </section>`
       : '';
@@ -1093,7 +1093,7 @@ export function mount(rootEl, ctx) {
                   <form id="add-post-form" class="cabal-form">
                     <p class="form-error" id="add-post-errors" hidden></p>
                     <label>Post URL
-                      <input type="url" name="url" required placeholder="Paste any post URL (X, Reddit, Instagram, YouTube, …)" autocomplete="off">
+                      <input type="url" name="url" required placeholder="Paste a post link (X, Bluesky, Reddit, Instagram, YouTube…)" autocomplete="off">
                     </label>
                     <div class="cabal-form-row">
                       <label>Platform
@@ -1104,7 +1104,7 @@ export function mount(rootEl, ctx) {
                       </label>
                     </div>
                     <label>Post text or context
-                      <textarea name="text" rows="2" placeholder="Post text (required for X / Bluesky) or a line of context"></textarea>
+                      <textarea name="text" rows="2" placeholder="Post text (needed for X and Bluesky) or a short note"></textarea>
                     </label>
                     <label>Kind
                       <select name="kind">
@@ -1147,7 +1147,7 @@ export function mount(rootEl, ctx) {
                       </li>`,
                     )
                     .join('')}</ul>`
-                : '<p class="empty-state">No members yet — be the first to join.</p>'
+                : '<p class="empty-state">No members yet. Be the first to join.</p>'
             }
           </section>
 
@@ -1158,7 +1158,7 @@ export function mount(rootEl, ctx) {
                 : iAmRemoved
                 ? ''
                 : `<h3 class="section-eyebrow">Join this ring</h3>
-            <p class="view-lede">No account needed. Add your name and handle to join this ring.</p>
+            <p class="view-lede">You do not need an account. Add your name and your handle to join this ring.</p>
             <form id="ring-join-form" class="cabal-form" novalidate>
               <p class="form-error" id="join-errors" hidden></p>
               <div class="cabal-form-row">
@@ -1178,7 +1178,7 @@ export function mount(rootEl, ctx) {
 
           <section class="campaign-share">
             <h3 class="section-eyebrow">Share this ring</h3>
-            <p class="view-lede">Anyone with this link opens this ring and can join.</p>
+            <p class="view-lede">Anyone with this link can open this ring and join it.</p>
             <div class="ring-share-actions">
               <button type="button" id="campaign-share-copy" class="btn-md">${NAV_ICONS.copy}<span>Copy invite link</span></button>
             </div>
@@ -1277,10 +1277,10 @@ export function mount(rootEl, ctx) {
         const kind = String(data.get('kind') || 'other').trim();
         const errEl = rootEl.querySelector('#add-post-errors');
         const errors = [];
-        if (!/^https?:\/\//i.test(url)) errors.push('Enter a valid http(s) post URL.');
-        if (!author) errors.push('Author handle is required.');
+        if (!/^https?:\/\//i.test(url)) errors.push('Enter the full post link. It starts with https://.');
+        if (!author) errors.push('Add the author’s handle.');
         if (quoteComposer.isComposerPlatform(platform) && !text) {
-          errors.push('Post text is required for X and Bluesky posts so the similarity gate can check drafts.');
+          errors.push('Add the post text. Cabal needs it for X and Bluesky posts to check that quote-posts are in members’ own words.');
         }
         if (errors.length) {
           errEl.textContent = errors.join(' ');
@@ -1389,7 +1389,7 @@ export function mount(rootEl, ctx) {
     }
     rootEl.querySelector('[data-plan-suggest-ks]')?.addEventListener('click', () => {
       const { ring, added } = planner.addSuggested(campaign, planner.kickstarterSlots(campaign.window));
-      savePlan(ring, added ? `Added ${added} suggested post${added === 1 ? '' : 's'}. Publish from Sync so the ring sees them.` : 'Those times are already planned.');
+      savePlan(ring, added ? `Added ${added} suggested post${added === 1 ? '' : 's'}. Publish from Sync so the ring sees them.` : 'Those times are already in the plan.');
     });
     rootEl.querySelectorAll('[data-plan-remove]').forEach((btn) => btn.addEventListener('click', () => {
       savePlan(planner.removeSlot(campaign, btn.dataset.planRemove), 'Removed from the plan.');
@@ -1412,7 +1412,7 @@ export function mount(rootEl, ctx) {
       btn.addEventListener('click', async () => {
         const url = btn.dataset.copyLink;
         try { await navigator.clipboard.writeText(url); showToast('Link copied', { doc: rootEl.ownerDocument }); }
-        catch { showToast('Copy failed — select the link and copy it by hand', { doc: rootEl.ownerDocument }); }
+        catch { showToast('Cabal cannot copy the link. Select it and copy it yourself.', { doc: rootEl.ownerDocument }); }
       });
     });
     // V80r: Discord board + post cards (human taps only).
@@ -1453,7 +1453,7 @@ export function mount(rootEl, ctx) {
         const updated = { ...structuredClone(campaign), window: { start: w.start, end: w.end } };
         syncCampaignToStore(store, campaign, updated);
         campaign.window = updated.window;
-        showToast('Dates saved. Publish from Sync so the ring gets them.', { doc: rootEl.ownerDocument });
+        showToast('Dates saved. To send them to the ring, open Sync and tap Upload my ring.', { doc: rootEl.ownerDocument });
         render();
       });
     }
@@ -1465,7 +1465,7 @@ export function mount(rootEl, ctx) {
         const data = Object.fromEntries(new FormData(form));
         const updated = engagement.withAssistStats(campaign, form.dataset.statsPost, me.handle, data);
         syncCampaignToStore(store, campaign, updated);
-        showToast('Numbers saved. Publish from Sync to share them with the ring.', { doc: rootEl.ownerDocument });
+        showToast('Numbers saved. To send them to the ring, open Sync and tap Upload my ring.', { doc: rootEl.ownerDocument });
         render();
       });
     });
@@ -1479,7 +1479,7 @@ export function mount(rootEl, ctx) {
           ctx.onPassOn({ campaignId: campaign.id, postId: btn.dataset.passOnPost });
         }
         btn.disabled = true;
-        btn.textContent = 'Passed on — noted.';
+        btn.textContent = 'Saved. Thank you for sharing.';
       });
     });
 
@@ -1550,7 +1550,7 @@ export function mount(rootEl, ctx) {
         sheet.className = 'adopt-picker-sheet is-open';
         sheet.setAttribute('role', 'dialog');
         sheet.setAttribute('aria-modal', 'true');
-        sheet.setAttribute('aria-label', 'Adopt a template');
+        sheet.setAttribute('aria-label', 'Use a template');
 
         const listHtml = entries.length
           ? `<ul class="adopt-picker-list">${entries
@@ -1570,7 +1570,7 @@ export function mount(rootEl, ctx) {
                 </li>`,
               )
               .join('')}</ul>`
-          : '<p class="empty-state">No templates available yet. Create one to run it in this ring.</p>';
+          : '<p class="empty-state">There are no templates yet. Make one to use it in this ring.</p>';
 
         sheet.innerHTML = `
           <div class="adopt-sheet-handle-area"><span class="adopt-sheet-handle"></span></div>
@@ -1629,7 +1629,7 @@ export function mount(rootEl, ctx) {
         const handle = String(data.get('handle') || '').trim();
         const errEl = rootEl.querySelector('#join-errors');
         if (!name || !handle) {
-          errEl.textContent = 'Name and handle are both required to join.';
+          errEl.textContent = 'Add your name and your handle to join.';
           errEl.hidden = false;
           return;
         }

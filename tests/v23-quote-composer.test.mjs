@@ -151,9 +151,9 @@ test('gate wiring: empty draft passes, no crash on missing campaign', () => {
 });
 
 test('gateMessage: password-meter wording, advisory only', () => {
-  assert.equal(gateMessage({ verdict: 'warn', score: 0.95 }).text, 'This post is very similar! Rewrite in your own words?');
+  assert.equal(gateMessage({ verdict: 'warn', score: 0.95 }).text, 'Your text is very close to the original. Write it in your own words.');
   assert.equal(gateMessage({ verdict: 'pass', score: 0.1 }).text, 'Looks like your own words.');
-  assert.match(gateMessage({ verdict: 'review', score: 0.72 }).text, /Similarity 72%/);
+  assert.match(gateMessage({ verdict: 'review', score: 0.72 }).text, /^72% similar/);
 });
 
 test('intent URL contains the anchor URL (X and Bluesky)', () => {
@@ -213,7 +213,7 @@ test('mount: anchor attached, textarea starts empty, gate live, links stay enabl
   h.textarea.value = NEAR_DUP;
   h.textarea.dispatch('input');
   assert.equal(h.warning.dataset.verdict, 'warn');
-  assert.equal(h.warning.textContent, 'This post is very similar! Rewrite in your own words?');
+  assert.equal(h.warning.textContent, 'Your text is very close to the original. Write it in your own words.');
   for (const p of PLATFORMS) {
     assert.ok(h.links[p].href, `${p} link must stay enabled at warn`);
     assert.equal(h.links[p].getAttribute('aria-disabled'), null);
@@ -245,14 +245,14 @@ test('mount: "I posted it" with an empty draft records nothing and says so', () 
   });
   h.postedButton.dispatch('click');
   assert.deepEqual(posted, []);
-  assert.match(h.message.textContent, /Nothing recorded/);
+  assert.match(h.message.textContent, /Nothing saved/);
   // Cancel also records nothing and says so, clearing the URL field.
   h.textarea.value = OWN_WORDS;
   h.urlInput.value = 'https://x.com/me/status/7';
   h.cancelButton.dispatch('click');
   assert.deepEqual(posted, []);
   assert.equal(h.urlInput.value, '');
-  assert.match(h.message.textContent, /Nothing recorded/);
+  assert.match(h.message.textContent, /Nothing saved/);
   h.destroy();
 });
 

@@ -27,11 +27,11 @@ export const STORE_KEYS = {
 };
 
 export const HOME_COPY = Object.freeze({
-  ringsLede: 'Your dev rings, sorted by latest activity.',
+  ringsLede: 'Your rings. The most recent activity is first.',
   primerTitle: 'New to Cabal?',
   primerBody:
-    'Small rings of indie devs boost each other\u2019s posts in their own words — no accounts, no auto-posting.',
-  primerLink: 'Read the primer',
+    'Small groups of indie developers share each other\u2019s posts in their own words. You do not need an account. Cabal never posts for you.',
+  primerLink: 'Read how it works',
   turnQuiet: 'Your turn \u00b7 All caught up',
 });
 
@@ -114,15 +114,15 @@ export function validateRingCreation(input = {}) {
   const errors = [];
   const gameName = String(input.gameName ?? input.game?.name ?? '').trim();
   const ringName = String(input.ringName ?? input.title ?? '').trim();
-  if (!gameName) errors.push('Game name is required.');
-  if (!ringName) errors.push('Ring name is required.');
+  if (!gameName) errors.push('Add a game name.');
+  if (!ringName) errors.push('Add a ring name.');
   const ks = String(input.kickstarter ?? '').trim();
-  if (ks && !isKickstarterUrl(ks)) errors.push('Kickstarter link should look like https://www.kickstarter.com/projects/you/your-game.');
+  if (ks && !isKickstarterUrl(ks)) errors.push('Use a Kickstarter project link, for example https://www.kickstarter.com/projects/you/your-game.');
 
   const postUrl = String(input.postUrl ?? input.url ?? '').trim();
   if (postUrl) {
     if (!isHttpUrl(postUrl)) {
-      errors.push('Post link must be a valid http(s) URL.');
+      errors.push('Enter the full post link. It starts with https://.');
     } else {
       const parsed = parsePostUrl(postUrl);
       const platform =
@@ -132,10 +132,10 @@ export function validateRingCreation(input = {}) {
       const handle = normalizeHandle(input.handle) || parsed.author || normalizeHandle(input.existingMe?.handle);
       const postText = String(input.postText ?? input.text ?? '').trim();
       if (!handle) {
-        errors.push('Add your handle for this post (or leave the post link blank to add one later).');
+        errors.push('Add your handle for this post. Or leave the post link empty and add a post later.');
       }
       if ((platform === 'x' || platform === 'bluesky') && !postText) {
-        errors.push('Post text is required for X and Bluesky posts (or leave the post link blank to add one later).');
+        errors.push('Add the post text for X and Bluesky posts. Or leave the post link empty and add a post later.');
       }
     }
   }
@@ -593,8 +593,8 @@ function turnPostRowHtml({ campaign, post }) {
 export const START_RING = {
   button: 'Start a ring',
   help:
-    'A ring is a small group of devs who boost each other\u2019s posts, always in their own words. ' +
-    'Tap it, pick your game\u2019s post, invite the ring, and they amplify it.',
+    'A ring is a small group of developers who share each other\u2019s posts in their own words. ' +
+    'Start a ring, add a post about your game, and invite other developers.',
 };
 
 export function mount(rootEl, ctx) {
@@ -689,7 +689,7 @@ export function mount(rootEl, ctx) {
           ${
             rings.length
               ? `<ul class="ring-list-rows">${rings.map((c) => ringRowHtml(c, store.me)).join('')}</ul>`
-              : '<p class="empty-state">No rings yet. Start a ring to gather other devs around your game.</p>'
+              : '<p class="empty-state">You have no rings yet. Start a ring and invite other developers.</p>'
           }
         </section>
       </section>`;
@@ -740,7 +740,7 @@ export function mount(rootEl, ctx) {
         <header class="cabal-page-header">
           <div class="cabal-page-header-main">
             <h2>${esc(START_RING.button)}</h2>
-            <p class="view-lede">Name your game and your ring &mdash; everything else is optional and can be added on the ring page.</p>
+            <p class="view-lede">Give your game and your ring a name. Everything else is optional. You can add it later on the ring page.</p>
           </div>
         </header>
         ${ctx && ctx.formatId ? `<p class="format-preselected">Template: <strong>${esc(ctx.formatTagline || ctx.formatId)}</strong></p>` : ''}
@@ -775,7 +775,7 @@ export function mount(rootEl, ctx) {
             </label>
           </div>
           <details class="create-optional-details">
-            <summary>Optional: store links &amp; first post (or add later on the ring page)</summary>
+            <summary>Optional: store links and a first post</summary>
             <div class="cabal-form-row">
               <label>Steam link (optional)
                 <input type="url" name="steam" value="${esc(existingLinks.steam || '')}" placeholder="https://store.steampowered.com/app/..." autocomplete="off">
@@ -796,7 +796,7 @@ export function mount(rootEl, ctx) {
               <input type="url" name="url" placeholder="https://x.com/.../status/... or bsky.app / reddit / youtube" autocomplete="off">
             </label>
             <div class="cabal-form-row">
-              <label>Platform (inferred from link)
+              <label>Platform (Cabal guesses it from the link)
                 <select name="platform">
                   <option value="x">X</option>
                   <option value="bluesky">Bluesky</option>
@@ -808,8 +808,8 @@ export function mount(rootEl, ctx) {
                   <option value="other">Other</option>
                 </select>
               </label>
-              <label>What the post says (optional; needed for X / Bluesky)
-                <textarea name="text" rows="2" placeholder="Paste the post text or a line of context"></textarea>
+              <label>What the post says (needed for X and Bluesky)
+                <textarea name="text" rows="2" placeholder="Paste the post text or a short note"></textarea>
               </label>
             </div>
           </details>
@@ -862,7 +862,7 @@ export function mount(rootEl, ctx) {
           statusEl.textContent = `Tags from ${r.source === 'itch' ? 'itch.io' : 'Steam'}. Tap the ones that fit (they help matchmaking):`;
           tagChips(out, r.tags);
         } catch (err) {
-          statusEl.textContent = err?.message || 'Tag lookup failed. Try again.';
+          statusEl.textContent = err?.message || 'Cabal cannot get the tags. Try again.';
         } finally {
           storeGo.disabled = false;
         }
@@ -879,10 +879,10 @@ export function mount(rootEl, ctx) {
         out.textContent = '';
         try {
           const tags = await ai.suggestTags(rootEl.querySelector('#ai-tags-source').value);
-          statusEl.textContent = 'AI-suggested. Tap the ones that fit:';
+          statusEl.textContent = 'The AI suggests these tags. Tap the tags that fit:';
           tagChips(out, tags);
         } catch (err) {
-          statusEl.textContent = err?.message || 'The AI helper failed. Try again.';
+          statusEl.textContent = err?.message || 'The AI helper did not answer. Try again.';
         } finally {
           aiGo.disabled = false;
         }

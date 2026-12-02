@@ -354,8 +354,8 @@ describe('V39 campaign page (feed, Enscryption, pass-it-on, URL parse)', () => {
     });
     assert.equal(newestQuotablePost(noUrls), null);
     assert.equal(hasQuotablePost(noUrls), false);
-    assert.match(PASS_IT_ON_COPY, /#Ring/);
-    assert.match(PASS_IT_ON_COPY, /never an obligation, never a count/i);
+    assert.match(PASS_IT_ON_COPY, /#ring channel/);
+    assert.match(PASS_IT_ON_COPY, /Nobody keeps count/);
   });
 
   test('myAssistFor matches handle case-insensitively', () => {

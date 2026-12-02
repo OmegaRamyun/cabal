@@ -11,9 +11,9 @@
 
 import { addMember, isMember, isRemoved, initials, avatarHue } from './campaign.mjs';
 
-export const INVITE_COPY = 'No account needed. Add your name and handle to join this ring.';
+export const INVITE_COPY = 'You do not need an account. Add your name to join this ring.';
 export const DEAD_LINK_COPY =
-  'This ring link is old or was cleared. Ask the person who sent it for a fresh one.';
+  'This ring link is old or does not work. Ask the person who sent it for a new link.';
 export const REMOVED_COPY = "You can't join this ring.";
 export const NAME_REQUIRED_COPY = 'Add your name to join.';
 

@@ -71,12 +71,12 @@ export function trackingLinks(ring, handle) {
 export const isKickstarterRing = (ring) => isKickstarterUrl(ring?.game?.links?.kickstarter);
 
 export const PHASES = Object.freeze({
-  unset: { label: "Set your launch date", detail: "Add the launch and end dates so the ring knows when to push." },
-  prelaunch: { label: "Pre-launch", detail: "Push people to follow the project page, so they're notified at launch." },
-  launch: { label: "Launch push", detail: "The first 48 hours matter most. Everyone posts now." },
-  mid: { label: "Mid-campaign", detail: "Share updates, stretch goals and new art, not the same launch post." },
-  final: { label: "Final 48 hours", detail: "Last call: Kickstarter sends reminders to followers, and the ring pushes once more." },
-  ended: { label: "Campaign ended", detail: "Thank the ring, and share the result." },
+  unset: { label: "Set your launch date", detail: "Add the launch and end dates. Then the ring knows when to post." },
+  prelaunch: { label: "Pre-launch", detail: "Ask people to follow the project page. Kickstarter then tells them when it launches." },
+  launch: { label: "Launch push", detail: "The first 48 hours are the most important. Everyone posts now." },
+  mid: { label: "Mid-campaign", detail: "Share updates, stretch goals and new art. Do not repeat the launch post." },
+  final: { label: "Final 48 hours", detail: "Last call. Kickstarter reminds followers, and the ring posts one more time." },
+  ended: { label: "Campaign ended", detail: "Thank the ring and share the result." },
 });
 
 /** Phase from the ring window { start, end } (ISO), at `now`. */
@@ -114,7 +114,7 @@ export function countdown(window, now = Date.now()) {
 export function windowFromInputs(startLocal, endLocal) {
   const s = Date.parse(startLocal ?? ""), e = Date.parse(endLocal ?? "");
   if (!Number.isFinite(s) || !Number.isFinite(e)) return { error: "Add both the launch and end dates." };
-  if (e <= s) return { error: "The end has to be after the launch." };
-  if (e - s > 60 * 24 * HOUR) return { error: "Kickstarter campaigns run 60 days at most." };
+  if (e <= s) return { error: "The end date must be after the launch date." };
+  if (e - s > 60 * 24 * HOUR) return { error: "A Kickstarter campaign can run for 60 days at most." };
   return { start: new Date(s).toISOString(), end: new Date(e).toISOString() };
 }

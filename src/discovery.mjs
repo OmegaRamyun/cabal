@@ -16,8 +16,8 @@ export { postedCount };
 export const NEW_TEMPLATE_LABEL = "New post format";
 export const NEW_TEMPLATE_ROUTE = "#/campaigns/new";
 export const NEW_TEMPLATE_HELP =
-  "A template is a format you write once: the shape of a post and how to disclose it. " +
-  "Save it here and any ring can pick it up and run it in its own words.";
+  "A template is a post format that you write once. It gives the shape of a post and the disclosure line. " +
+  "Save it here. Any ring can then use it, in its own words.";
 
 function isHttpUrl(s) {
   if (typeof s !== "string" || !/^https?:\/\//i.test(s.trim())) return false;
@@ -166,7 +166,7 @@ export function mount(rootEl, ctx = {}) {
   if (Array.isArray(ctx.formats)) {
     rootEl.appendChild(el(doc, "h2", "Campaigns"));
     rootEl.appendChild(el(doc, "p",
-      "Formats that are catching on. Any ring can pick one up and run it in its own words.",
+      "Popular post formats. Any ring can use one, in its own words.",
       "view-lede"));
     // V49: the create action lives on the view itself, with what it is
     // and what happens next, so nobody needs the primer to find it.
