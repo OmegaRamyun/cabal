@@ -13,16 +13,15 @@ self-contained. No CDN hotlinks anywhere in the app. No build step.
   so Cabal owns its own app shell, elevation surfaces, form controls,
   and typography without fighting classless framework defaults.
 
-## @fontsource/cinzel v5.3.0
+## @fontsource-variable/fraunces v5.3.0
 
-- Files: `fonts/cinzel/cinzel-{latin,latin-ext}-{400,600}-normal.woff2`,
-  `fonts/cinzel/LICENSE`
-- Source: https://www.npmjs.com/package/@fontsource/cinzel (v5.3.0)
-- License: SIL Open Font License 1.1 (`vendor/fonts/cinzel/LICENSE`)
-- Weights chosen: **400** (wordmark, tracked display titles, intro &
-  journal headings) and **600** (emphasized section/card titles). Only
-  `.woff2` and `latin` + `latin-ext` subsets are vendored to keep the
-  static repo lean (~45 KB total).
+- Files: `fonts/fraunces/fraunces-{latin,latin-ext}-full-normal.woff2`,
+  `fonts/fraunces/LICENSE`
+- Source: https://www.npmjs.com/package/@fontsource-variable/fraunces (v5.3.0)
+- License: SIL Open Font License 1.1 (`vendor/fonts/fraunces/LICENSE`)
+- The "full" variable files: weight 100-900, optical size, SOFT and WONK
+  axes, one file per subset (~226 KB total). Used for the wordmark and
+  headings; replaced Cinzel (Dec 4).
 
 ## @fontsource/inter v5.3.0
 

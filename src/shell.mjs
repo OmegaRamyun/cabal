@@ -29,16 +29,15 @@ export const SHELL_TOKENS = Object.freeze({
 
 export const FONT_MANIFEST = Object.freeze([
   Object.freeze({
-    family: 'Cinzel',
+    family: 'Fraunces',
     role: 'display',
-    weights: Object.freeze([400, 600]),
+    // Variable font: weight 100-900, optical size, SOFT and WONK axes.
+    weights: Object.freeze([100, 900]),
     subsets: Object.freeze(['latin', 'latin-ext']),
-    license: 'vendor/fonts/cinzel/LICENSE',
+    license: 'vendor/fonts/fraunces/LICENSE',
     files: Object.freeze([
-      'vendor/fonts/cinzel/cinzel-latin-400-normal.woff2',
-      'vendor/fonts/cinzel/cinzel-latin-ext-400-normal.woff2',
-      'vendor/fonts/cinzel/cinzel-latin-600-normal.woff2',
-      'vendor/fonts/cinzel/cinzel-latin-ext-600-normal.woff2',
+      'vendor/fonts/fraunces/fraunces-latin-full-normal.woff2',
+      'vendor/fonts/fraunces/fraunces-latin-ext-full-normal.woff2',
     ]),
   }),
   Object.freeze({

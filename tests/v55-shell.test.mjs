@@ -27,9 +27,9 @@ test('V55 tokens: 4-surface ramp, 3-4px radii, 600ms fade, ~56px topbar', () => 
   assert.equal(SHELL_TOKENS.fadeDurationMs, 600);
 });
 
-test('V55 font manifest: Cinzel + Inter woff2 files and LICENSEs exist on disk', () => {
+test('V55 font manifest: Fraunces + Inter woff2 files and LICENSEs exist on disk', () => {
   const families = FONT_MANIFEST.map((f) => f.family);
-  assert.deepEqual(families, ['Cinzel', 'Inter']);
+  assert.deepEqual(families, ['Fraunces', 'Inter']);
   for (const entry of FONT_MANIFEST) {
     assert.ok(
       fs.existsSync(path.join(ROOT, entry.license)),
@@ -65,9 +65,9 @@ test('V55 index.html: loads modern-normalize, no Pico, banners outside sticky he
   assert.match(html, /id="campaign-extras"/);
 });
 
-test('V55 style.css: Cinzel/Inter @font-face, no lemon #f5c518, no Corporate comment, dead CSS pruned', () => {
+test('V55 style.css: Fraunces/Inter @font-face, no lemon #f5c518, no Corporate comment, dead CSS pruned', () => {
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
-  assert.match(css, /font-family:\s*'Cinzel'/);
+  assert.match(css, /font-family:\s*'Fraunces'/);
   assert.match(css, /font-family:\s*'Inter'/);
   assert.doesNotMatch(css, /#f5c518/i);
   assert.doesNotMatch(css, /Motion identity:\s*Corporate/i);
