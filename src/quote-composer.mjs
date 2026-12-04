@@ -262,7 +262,7 @@ export function mount(rootEl, ctx = {}) {
     const ideasOut = doc.createElement('div');
     ideasOut.setAttribute('aria-live', 'polite');
     ideasBtn.addEventListener('click', async () => {
-      ideasBtn.disabled = true;
+      ideasBtn.disabled = true; ideasBtn.classList.add('is-working');
       ideasOut.textContent = 'Getting questions…';
       try {
         const qs = await ai.ideaQuestions(ctx.campaign, post, { storage: ctx.storage ?? globalThis.localStorage });
@@ -277,7 +277,7 @@ export function mount(rootEl, ctx = {}) {
       } catch (err) {
         ideasOut.textContent = err?.message || 'The AI helper did not answer. Try again.';
       } finally {
-        ideasBtn.disabled = false;
+        ideasBtn.disabled = false; ideasBtn.classList.remove('is-working');
       }
     });
     ideas.append(ideasBtn, ideasOut);

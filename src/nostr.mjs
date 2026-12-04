@@ -1797,7 +1797,7 @@ export function mount(rootEl, ctx = {}) {
       } catch (e) { message = String(e?.message ?? "The upload failed. Try again later."); }
       render();
     } }, "Upload my ring"));
-    box.append(el("p", { class: "muted", role: "status" }, message));
+    box.append(el("p", { class: message.endsWith("…") ? "muted is-working" : "muted", role: "status" }, message));
     return box;
   }
 

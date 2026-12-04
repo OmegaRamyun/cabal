@@ -194,6 +194,19 @@
   --cabal-duration-quick: 150ms;
   --cabal-duration-standard: 300ms;
   --cabal-duration-fade: 600ms;
+
+  /* Energy (Google AI-era principle): Cabal keeps one dominant hue (ember) and
+   * pairs it with hand-picked, hue-shifted brighter partners, the way a flame
+   * runs from deep orange to incandescent yellow. Where they meet should glow,
+   * never go muddy. Shown only while Cabal is working, then it recedes. */
+  --cabal-energy-1: #d6461a;
+  --cabal-energy-2: #ff8a3d;
+  --cabal-energy-3: #ffd27a;
+  --cabal-energy-glow: rgba(255, 138, 61, 0.32);
+  --cabal-energy: linear-gradient(90deg, var(--cabal-energy-1), var(--cabal-energy-2) 50%, var(--cabal-energy-3));
+  --cabal-energy-loop: linear-gradient(90deg, var(--cabal-energy-1), var(--cabal-energy-2), var(--cabal-energy-3), var(--cabal-energy-2), var(--cabal-energy-1));
+  --cabal-mark-a: rgba(214, 70, 26, 0.85);
+  --cabal-mark-b: rgba(201, 162, 74, 0.8);
   --cabal-duration-slow: 600ms;
 }
 
@@ -507,6 +520,21 @@ header.app-header {
 .brand a:hover {
   color: var(--cabal-gold-bright);
 }
+.brand a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.brand-mark {
+  width: 1.75rem;
+  height: 1.3rem;
+  flex: none;
+  overflow: visible;
+}
+.brand-mark .ring-a { fill: var(--cabal-mark-a); }
+.brand-mark .ring-b { fill: var(--cabal-mark-b); }
+/* The overlap lights up as a brighter third hue (additive, not physical). */
+.brand-mark .ring-lens { fill: var(--cabal-energy-3); }
 
 /* ---- nav: one uniform treatment across Home, Campaigns, Tools & Terms ---- */
 nav {
@@ -3713,3 +3741,43 @@ body.has-ringless-cta {
 .webring-rings legend { padding: 0; margin-bottom: 0.25rem; }
 .webring-guide ol { padding-left: 1.25rem; }
 .store-tags { margin: 0.5rem 0; }
+
+/* ---- Energy: only while Cabal is working (syncing, uploading, asking the AI,
+ * reading a store page, sending to Discord). It flows, then recedes. ---- */
+@keyframes cabal-energy-flow {
+  from { background-position: 0 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes cabal-energy-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.is-working {
+  position: relative;
+}
+.is-working::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--cabal-energy-loop);
+  background-size: 200% 100%;
+  box-shadow: 0 0 10px var(--cabal-energy-glow);
+  animation: cabal-energy-flow 2.4s linear infinite, cabal-energy-in var(--cabal-duration-standard) var(--cabal-ease);
+  pointer-events: none;
+}
+button.is-working,
+.btn-sm.is-working {
+  opacity: 1;
+  box-shadow: 0 0 14px var(--cabal-energy-glow);
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-working::after {
+    animation: none;
+    background: var(--cabal-energy);
+  }
+}
+

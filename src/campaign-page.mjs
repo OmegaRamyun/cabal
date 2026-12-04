@@ -1041,7 +1041,7 @@ export function mount(rootEl, ctx) {
             <input type="text" readonly class="ring-invite-prompt-input" id="ring-invite-prompt-link" value="${esc(share.url)}" aria-label="Ring invite link">
             <button type="button" id="ring-invite-prompt-copy" class="primary btn-sm">${NAV_ICONS.copy}<span>Copy invite link</span></button>
           </div>
-          ${share.note ? `<p class="ring-share-note">${esc(share.note)}</p>` : ''}
+          ${share.note ? `<p class="ring-share-note${share.pending ? ' is-working' : ''}">${esc(share.note)}</p>` : ''}
         </aside>`
       : '';
 
@@ -1182,7 +1182,7 @@ export function mount(rootEl, ctx) {
             <div class="ring-share-actions">
               <button type="button" id="campaign-share-copy" class="btn-md">${NAV_ICONS.copy}<span>Copy invite link</span></button>
             </div>
-            ${share.note ? `<p class="ring-share-note">${esc(share.note)}</p>` : ''}
+            ${share.note ? `<p class="ring-share-note${share.pending ? ' is-working' : ''}">${esc(share.note)}</p>` : ''}
             <details class="share-raw-details">
               <summary>Show raw link</summary>
               <input type="text" readonly value="${esc(share.url)}" id="campaign-share-link" aria-label="Ring invite link">
@@ -1421,11 +1421,11 @@ export function mount(rootEl, ctx) {
     const boardBtn = rootEl.querySelector('[data-webring-board]');
     if (boardBtn) {
       boardBtn.addEventListener('click', async () => {
-        boardBtn.disabled = true;
+        boardBtn.disabled = true; boardBtn.classList.add('is-working');
         webringStatus('Sending to Discord\u2026');
         const all = Array.isArray(ctx?.store?.campaigns) ? ctx.store.campaigns : [campaign];
         const res = await webring.updateBoard(globalThis.localStorage, pickedWebring(), all.some((c) => c.id === campaign.id) ? all : [...all, campaign]);
-        boardBtn.disabled = false;
+        boardBtn.disabled = false; boardBtn.classList.remove('is-working');
         webringStatus(res.ok ? (res.edited ? 'Board updated in Discord.' : 'Board posted in Discord.') : res.error);
       });
     }
@@ -1434,9 +1434,9 @@ export function mount(rootEl, ctx) {
         const post = posts.find((p) => p.id === btn.dataset.discordCard);
         const entry = webring.loadWebrings(globalThis.localStorage).find((w) => w.id === pickedWebring());
         if (!post || !entry) return;
-        btn.disabled = true;
+        btn.disabled = true; btn.classList.add('is-working');
         const res = await webring.sendCard(entry, campaign, post);
-        btn.disabled = false;
+        btn.disabled = false; btn.classList.remove('is-working');
         if (res.ok) btn.textContent = 'Sent \u2713';
         showToast(res.ok ? `Card sent to ${entry.label}` : res.error, { doc: rootEl.ownerDocument });
       });

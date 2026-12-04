@@ -250,6 +250,7 @@ export function mountSettings(rootEl, { storage = globalThis.localStorage, getRi
       const go = el("button", { type: "button", class: "btn-sm", text: w.boardId ? "Update board" : "Post board" });
       go.addEventListener("click", async () => {
         go.disabled = true;
+        go.classList.add("is-working");
         status.textContent = "Sending to Discord…";
         const res = await updateBoard(storage, w.id, getRings() ?? [], { fetchImpl });
         render({ id: w.id, text: res.ok ? (res.edited ? "Board updated in Discord." : "Board posted in Discord.") : res.error });

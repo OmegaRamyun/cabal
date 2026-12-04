@@ -854,7 +854,7 @@ export function mount(rootEl, ctx) {
         const link = form.querySelector('input[name="steam"]').value.trim() || form.querySelector('input[name="itch"]').value.trim();
         out.textContent = '';
         if (!link) { statusEl.textContent = 'Add your Steam or itch.io link above first.'; return; }
-        storeGo.disabled = true;
+        storeGo.disabled = true; storeGo.classList.add('is-working');
         statusEl.textContent = 'Reading your store page…';
         try {
           const r = await cabalApi.storeTags(link);
@@ -864,7 +864,7 @@ export function mount(rootEl, ctx) {
         } catch (err) {
           statusEl.textContent = err?.message || 'Cabal cannot get the tags. Try again.';
         } finally {
-          storeGo.disabled = false;
+          storeGo.disabled = false; storeGo.classList.remove('is-working');
         }
       });
     }
@@ -874,7 +874,7 @@ export function mount(rootEl, ctx) {
       const statusEl = rootEl.querySelector('#ai-tags-status');
       const out = rootEl.querySelector('#ai-tags-out');
       aiGo.addEventListener('click', async () => {
-        aiGo.disabled = true;
+        aiGo.disabled = true; aiGo.classList.add('is-working');
         statusEl.textContent = 'Reading your store page…';
         out.textContent = '';
         try {
@@ -884,7 +884,7 @@ export function mount(rootEl, ctx) {
         } catch (err) {
           statusEl.textContent = err?.message || 'The AI helper did not answer. Try again.';
         } finally {
-          aiGo.disabled = false;
+          aiGo.disabled = false; aiGo.classList.remove('is-working');
         }
       });
     }
