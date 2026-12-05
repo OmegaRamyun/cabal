@@ -1081,6 +1081,7 @@ export function mount(rootEl, ctx) {
                     <p class="form-error" id="add-post-errors" hidden></p>
                     <label>Post URL
                       <input type="url" name="url" required placeholder="Paste a post link (X, Bluesky, Reddit, Instagram, YouTube…)" autocomplete="off">
+                      <span class="field-hint muted">From X? Tap Share on your post, then Copy link, and paste that link here.</span>
                     </label>
                     <div class="cabal-form-row">
                       <label>Platform

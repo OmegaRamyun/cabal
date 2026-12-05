@@ -69,7 +69,9 @@ test("a Showcase post lands in every #webring channel as an embeddable link; the
   const ping = calls.find(([u]) => u === PING)[1];
   assert.equal(ping.embeds[0].title, "@jo posted about Brass Orchard");
   const feedMsg = calls.find(([u]) => u === FEED_AL)[1];
-  assert.equal(feedMsg.content, "**Brass Orchard** · from the Farming webring\nhttps://fixupx.com/jo/status/123", "X links become fixupx for a proper Discord embed");
+  assert.equal(feedMsg.content,
+    "**Brass Orchard** · from the Farming webring · [Open on X](<https://x.com/jo/status/123?s=20>)\nhttps://fixupx.com/jo/status/123",
+    "the embed goes through fixupx; Open on X keeps the member's share link with its parameters");
   for (const [, p] of calls) assert.deepEqual(p.allowed_mentions, { parse: [] }, "never pings anyone");
 });
 
@@ -130,3 +132,18 @@ test("embedUrl: X and Twitter become fixupx; Bluesky and others are kept; http i
   assert.equal(B.embedUrl("https://bsky.app/profile/a/post/1"), "https://bsky.app/profile/a/post/1");
   assert.equal(B.embedUrl("http://x.com/a/status/1"), null);
 });
+
+test("non-X posts embed as they are, with no Open on X link", async () => {
+  const env = { BRIDGE: kvMem() };
+  await connected(env);
+  await feed(env, al, "@al", FEED_AL);
+  const { calls, fetchImpl } = recorder();
+  await B.handleNotify({ event: await signed(jo.sk, "notify", post({ url: "https://bsky.app/profile/jo/post/1" })) }, env, { now: NOW, fetchImpl, cache: cacheMem() });
+  assert.equal(calls.find(([u]) => u === FEED_AL)[1].content, "**Brass Orchard** · from the Farming webring\nhttps://bsky.app/profile/jo/post/1");
+});
+
+test("a share link can't break out of the masked link", () => {
+  const m = B.messagesFor({ title: "R" }, { author: "@jo", game: "G", url: "https://x.com/jo/status/1?s=46&t=a>b(c)" });
+  assert.doesNotMatch(m.feed.content.split("\n")[0], /a>b|\(c\)/);
+});
+

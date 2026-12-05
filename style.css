@@ -4268,3 +4268,4 @@ aside.node-panel .node-panel-open {
 .ring-chat h4 { margin: 0 0 0.35rem; font-size: 1rem; }
 .cabal-form label.showcase-check { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
 .showcase-check .muted { flex-basis: 100%; font-size: 0.82rem; }
+.field-hint { display: block; margin-top: 0.3rem; font-size: 0.8rem; font-weight: 400; }

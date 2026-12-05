@@ -186,6 +186,8 @@ export async function handleStatus(url, env) {
   return json(statusOf(await loadRing(env.BRIDGE, ring), HEX64.test(me) ? me : ""));
 }
 
+const isX = (url) => { try { return /^(?:www\.|mobile\.)?(?:x|twitter)\.com$/i.test(new URL(url).hostname); } catch { return false; } };
+
 /** X links embed poorly in Discord; fixupx.com gives a proper tweet embed. Others are kept. */
 export function embedUrl(url) {
   try {
@@ -216,10 +218,16 @@ export function messagesFor(cfg, p) {
       }],
     },
     // Public #webring feed: the post itself (Discord embeds the link), one
-    // line of context that also discloses the ring.
+    // line of context that also discloses the ring. For X, the embed goes
+    // through fixupx, and "Open on X" keeps the member's own share link
+    // (with X's ?s=…&t=… share parameters) for anyone who clicks through.
+    // The <…> stops Discord from adding a second, poorer embed for it.
     feed: url ? {
       allowed_mentions: { parse: [] },
-      content: `**${game.replace(/[*_~`|>]/g, "")}** · from the ${cfg.title.replace(/[*_~`|>]/g, "")} webring\n${embedUrl(url)}`.slice(0, 2000),
+      content: [
+        `**${game.replace(/[*_~`|>[\]]/g, "")}** · from the ${cfg.title.replace(/[*_~`|>[\]]/g, "")} webring${isX(url) ? ` · [Open on X](<${url.replace(/[<>()\s]/g, "")}>)` : ""}`,
+        embedUrl(url),
+      ].join("\n").slice(0, 2000),
     } : null,
   };
 }

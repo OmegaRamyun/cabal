@@ -794,6 +794,7 @@ export function mount(rootEl, ctx) {
             </div>` : ''}
             <label>Link to a post (optional)
               <input type="url" name="url" placeholder="https://x.com/.../status/... or bsky.app / reddit / youtube" autocomplete="off">
+              <span class="field-hint muted">From X? Tap Share on your post, then Copy link, and paste that link here.</span>
             </label>
             <div class="cabal-form-row">
               <label>Platform (Cabal guesses it from the link)
