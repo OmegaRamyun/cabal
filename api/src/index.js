@@ -2,10 +2,12 @@
 //   GET  /            health check
 //   GET  /tags?url=   Steam/itch tags for a game link (CORS: any site; public data)
 //   POST /discord     Discord interactions endpoint (the bot)
+//   /bridge/*, /telegram  chat notifications for rings (bridge.js)
 // Separate from the Nosflare relay Worker (cabal-relay): never reuse that name.
 
 import { tagsFor } from "./tags.js";
 import { handleInteraction } from "./bot.js";
+import { routeBridge } from "./bridge.js";
 
 const TAG_CACHE_SECONDS = 6 * 3600;
 
@@ -34,10 +36,12 @@ export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: { ...CORS, "access-control-allow-methods": "GET", "access-control-max-age": "86400" } });
+      return new Response(null, { status: 204, headers: { ...CORS, "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
     }
     if (pathname === "/" && request.method === "GET") return new Response("cabal-api ok", { headers: { "content-type": "text/plain" } });
     if (pathname === "/tags" && request.method === "GET") return handleTags(request);
+    const bridged = await routeBridge(request, env);
+    if (bridged) return bridged;
     if (pathname === "/discord" && request.method === "POST") {
       if (!env.DISCORD_PUBLIC_KEY) return new Response("Bot not configured", { status: 503 });
       return handleInteraction(request, env, { waitUntil: (p) => ctx.waitUntil(p) });

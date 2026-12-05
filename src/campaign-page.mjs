@@ -13,6 +13,7 @@ import * as engagement from './engagement.mjs';
 import * as kickstarter from './kickstarter.mjs';
 import * as planner from './planner.mjs';
 import * as webring from './webring.mjs';
+import * as bridge from './bridge.mjs';
 import { ringSummary, resolveStore } from './home.mjs';
 import * as quoteComposer from './quote-composer.mjs';
 import * as nostrModel from './nostr.mjs';
@@ -1074,6 +1075,7 @@ export function mount(rootEl, ctx) {
         ${kickstarterHtml}
         ${trackingHtml}
         ${discordHtml}
+        ${alreadyMember && bridge.isAvailable() ? '<section class="ring-chat" data-ring-chat hidden></section>' : ''}
         ${planHtml}
         ${templatesHtml}
 
@@ -1312,12 +1314,24 @@ export function mount(rootEl, ctx) {
               };
             }
           }
+          const before = new Set((campaign.posts || []).map((p) => p.id));
           syncCampaignToStore(store, campaign, updated);
           render();
+          // Upload the ring and announce the new post in the ring's chats.
+          const added = (updated.posts || []).find((p) => !before.has(p.id));
+          if (added && typeof ctx?.onPostAdded === 'function') ctx.onPostAdded({ campaignId: campaign.id, post: added });
         } catch (err) {
           errEl.textContent = err.message;
           errEl.hidden = false;
         }
+      });
+    }
+    const chatSlot = rootEl.querySelector('[data-ring-chat]');
+    if (chatSlot) {
+      void bridge.mountRingSection(chatSlot, {
+        campaign,
+        isCreator: amCreator || isLocalSoloCreator,
+        toast: (m) => showToast(m, { doc: rootEl.ownerDocument }),
       });
     }
 

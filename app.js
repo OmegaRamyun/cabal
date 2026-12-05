@@ -45,6 +45,7 @@ import * as webring from './src/webring.mjs';
 import * as notify from './src/notify.mjs';
 import { showSkeleton } from './src/skeleton.mjs';
 import * as theme from './src/theme.mjs';
+import * as bridge from './src/bridge.mjs';
 import { mergeSyncedIntoStore } from './src/sync-target.mjs';
 
 const backend = createStore();
@@ -275,6 +276,32 @@ function getBackupClient() {
  * One attempt per ring per session; the Sync panel can always retry.
  */
 const ensureOnRelayTried = new Set();
+
+/** Upload a ring's latest state (posts included) to its relays. Best effort; quiet on failure. */
+async function uploadRing(campaignId) {
+  const st = globalThis.localStorage;
+  let campaign = store.campaigns.find((c) => c.id === campaignId);
+  if (!campaign || campaign.demo || !nostr.hasCampaignKey(campaign)) return false;
+  const relayInfo = nostr.loadRelays(st);
+  if (relayInfo.configured && !relayInfo.relays.length) return false; // sync deliberately off
+  if (!relayInfo.configured) nostr.useDefaultRelays(st);
+  const relays = nostr.unionRelays(nostr.loadRelays(st).relays, nostr.getRendezvousRelays(st, campaignId));
+  const ensured = ensureMemberInDoc(campaign, st);
+  campaign = ensured.campaign;
+  const kp = ensured.memberKeypair ?? loadMemberKeypair(st, campaignId);
+  const memberSigner = kp ? (u, ch) => nostr.authEvent(u, ch, kp.secret) : undefined;
+  const client = nostr.createRelayClient({ relays });
+  try {
+    const res = await nostr.publishCampaign(client, campaign, { handle: store.me?.handle, memberSigner, memberKeypair: kp, backupClient: getBackupClient() });
+    if (res?.campaign) store.saveCampaigns(mergeSyncedIntoStore(store.campaigns, [res.campaign], campaign));
+    return Boolean(res?.campaign);
+  } catch (e) {
+    console.warn('Cabal: uploading the new post failed; the Sync panel can retry.', e);
+    return false;
+  } finally {
+    try { client.close(); } catch { /* ignore */ }
+  }
+}
 async function ensureOnRelay(view, campaignId) {
   if (ensureOnRelayTried.has(campaignId)) return;
   const st = globalThis.localStorage;
@@ -401,6 +428,13 @@ function renderCampaign(view, id, opts = {}) {
       store,
       navigate,
       campaign,
+      // Dec 5: a member added a post. Upload the ring so others can see it,
+      // then announce it in the ring's chats (bridge; quiet if not connected).
+      onPostAdded: async ({ campaignId, post }) => {
+        await uploadRing(campaignId);
+        const fresh = store.campaigns.find((c) => c.id === campaignId);
+        if (fresh) await bridge.notify(fresh, post);
+      },
       onTabChange: (tab) => {
         const extras = document.querySelector('#campaign-extras');
         if (extras) extras.hidden = tab !== 'sync';
@@ -414,6 +448,8 @@ function renderCampaign(view, id, opts = {}) {
         const list = store.campaigns;
         const campaign = list.find((c) => c.id === campaignId);
         if (!campaign) return;
+        // Dec 5: lock the removed member out of the ring's chat notices too.
+        void bridge.syncMembersIfChanged(campaign);
         try {
           const { relays } = nostr.loadRelays(globalThis.localStorage);
           const client = nostr.createRelayClient({ relays });

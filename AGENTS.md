@@ -59,6 +59,9 @@ change, say so in your report and stop.
   the optional AI key (`cabal.v2.ai`) lives in localStorage only, like
   webhook URLs; never committed, never synced to a ring. Webhook URLs live in the
   user's localStorage only, never committed.
+  Exception (Cade, Dec 5): chat-notification secrets (a ring's Discord webhook,
+  the Telegram bot token) live on the cabal-api Worker (`api/src/bridge.js`),
+  never in a ring or a browser; requests to it are signed with ring/member keys.
 - No Postiz code — AGPL. Mirror its adapter *pattern* only, re-implement
   from scratch. No AGPL-licensed code in this repo, ever.
 - No AI-generated campaign copy presented as human. Templates are

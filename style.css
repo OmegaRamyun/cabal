@@ -4254,3 +4254,13 @@ aside.node-panel .node-panel-open {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'/%3E%3C/svg%3E") no-repeat center / contain;
 }
 
+
+/* ---- Chat notifications (ring page) ---- */
+.ring-chat {
+  margin-block: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--cabal-shape-lg);
+  background: var(--cabal-container);
+}
+.ring-chat .bridge-telegram { margin-top: 0.75rem; }
+.ring-chat code { font-family: var(--cabal-mono); }
