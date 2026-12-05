@@ -1365,10 +1365,10 @@ export function mount(rootEl, ctx) {
     });
 
     // V80n: planner actions.
-    const savePlan = (updated, msg) => {
+    const savePlan = (updated, msg, action = null) => {
       syncCampaignToStore(store, campaign, updated);
       campaign.plan = updated.plan;
-      if (msg) showToast(msg, { doc: rootEl.ownerDocument });
+      if (msg) showToast(msg, { doc: rootEl.ownerDocument, action });
       render();
     };
     const planForm = rootEl.querySelector('[data-plan-add]');
@@ -1392,7 +1392,11 @@ export function mount(rootEl, ctx) {
       savePlan(ring, added ? `Added ${added} suggested post${added === 1 ? '' : 's'}. Publish from Sync so the ring sees them.` : 'Those times are already in the plan.');
     });
     rootEl.querySelectorAll('[data-plan-remove]').forEach((btn) => btn.addEventListener('click', () => {
-      savePlan(planner.removeSlot(campaign, btn.dataset.planRemove), 'Removed from the plan.');
+      const before = clone(campaign);
+      savePlan(planner.removeSlot(campaign, btn.dataset.planRemove), 'Removed from the plan.', {
+        label: 'Undo',
+        onAction: () => savePlan(before),
+      });
     }));
     rootEl.querySelectorAll('[data-plan-done]').forEach((btn) => btn.addEventListener('click', () => {
       const was = btn.getAttribute('aria-pressed') === 'true';
@@ -1483,22 +1487,33 @@ export function mount(rootEl, ctx) {
       });
     });
 
-    // Creator-only Remove: confirm step, then local state only.
+    // Creator-only Remove: Material-style undo instead of a confirm dialog.
+    // The member leaves at once on this screen; the change goes to the relay
+    // only when the undo window closes.
     rootEl.querySelectorAll('[data-remove-member]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const handle = btn.dataset.removeMember;
         if (!canRemoveMember(campaign, me, handle)) return;
-        const ok =
-          typeof globalThis.confirm === 'function'
-            ? globalThis.confirm(removeConfirmCopy(handle))
-            : false;
-        if (!ok) return;
+        const before = clone(campaign);
         const updated = removeMemberFromCampaign(campaign, handle, { by: me.handle });
         syncCampaignToStore(store, campaign, updated);
-        if (typeof ctx.onMemberRemoved === 'function') {
-          ctx.onMemberRemoved({ campaignId: campaign.id, handle });
-        }
         render();
+        showToast(`Removed ${atHandle(handle)}. Their posts stay in the ring.`, {
+          doc,
+          action: {
+            label: 'Undo',
+            onAction: () => {
+              syncCampaignToStore(store, campaign, before);
+              campaign.removedMembers = before.removedMembers ?? [];
+              render();
+            },
+            onCommit: () => {
+              if (typeof ctx.onMemberRemoved === 'function') {
+                ctx.onMemberRemoved({ campaignId: campaign.id, handle });
+              }
+            },
+          },
+        });
       });
     });
 
@@ -1517,19 +1532,23 @@ export function mount(rootEl, ctx) {
         const formatId = btn.dataset.removeTemplate;
         const tagline = btn.dataset.templateTagline || formatId;
         if (!canRemoveTemplate(campaign, me)) return;
-        const ok =
-          typeof globalThis.confirm === 'function'
-            ? globalThis.confirm(removeTemplateConfirmCopy(tagline))
-            : false;
-        if (!ok) return;
+        const before = clone(campaign);
         const res = removeTemplateFromRing(campaign, formatId, me);
         if (!res.ok || !res.changed) return;
         syncCampaignToStore(store, campaign, res.campaign);
-        if (typeof ctx?.onTemplateRemoved === 'function') {
-          ctx.onTemplateRemoved({ campaignId: campaign.id, formatId, campaign: res.campaign });
-        }
-        showToast('Template removed', { doc });
         render();
+        showToast(`Removed the template “${tagline}”. Past posts keep it.`, {
+          doc,
+          action: {
+            label: 'Undo',
+            onAction: () => { syncCampaignToStore(store, campaign, before); render(); },
+            onCommit: () => {
+              if (typeof ctx?.onTemplateRemoved === 'function') {
+                ctx.onTemplateRemoved({ campaignId: campaign.id, formatId, campaign: res.campaign });
+              }
+            },
+          },
+        });
       });
     });
 

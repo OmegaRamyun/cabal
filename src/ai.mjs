@@ -6,6 +6,8 @@
 // key lives only in this browser (cabal.v2.ai). No Cabal server.
 // Pure helpers first; network in complete().
 
+import { showToast } from "./nav.mjs";
+
 export const STORAGE_KEY = "cabal.v2.ai";
 
 export const PROVIDERS = Object.freeze({
@@ -188,7 +190,16 @@ export function mountSettings(rootEl, { storage = globalThis.localStorage } = {}
     if (cfg) {
       const off = doc.createElement("button");
       off.type = "button"; off.className = "btn-sm"; off.textContent = "Turn off and forget the key";
-      off.addEventListener("click", () => { forgetAi(storage); render(); });
+      off.addEventListener("click", () => {
+        let saved = null;
+        try { saved = storage?.getItem(STORAGE_KEY) ?? null; } catch { saved = null; }
+        forgetAi(storage);
+        render();
+        showToast("AI helpers turned off and the key forgotten.", { doc, action: { label: "Undo", onAction: () => {
+          try { if (saved) storage?.setItem(STORAGE_KEY, saved); } catch { /* blocked */ }
+          render();
+        } } });
+      });
       form.append(" ", off);
     }
     const note = doc.createElement("p");

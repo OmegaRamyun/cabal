@@ -191,6 +191,16 @@
   --cabal-energy-2: #ff8a3d;
   --cabal-energy-3: #ffd27a;
   --cabal-energy-glow: rgba(255, 138, 61, 0.32);
+
+  /* Usability (Material habits): a high-contrast focus ring, state-layer
+   * strengths for hover/pressed, and the touch-target floor on touch screens. */
+  --cabal-focus: #ffd27a;
+  --cabal-focus-halo: rgba(255, 210, 122, 0.22);
+  --cabal-state-hover: 0.08;
+  --cabal-state-press: 0.14;
+  --cabal-touch-min: 48px;
+  --cabal-skeleton: rgba(245, 234, 217, 0.06);
+  --cabal-skeleton-shine: rgba(245, 234, 217, 0.11);
   --cabal-energy: linear-gradient(90deg, var(--cabal-energy-1), var(--cabal-energy-2) 50%, var(--cabal-energy-3));
   --cabal-energy-loop: linear-gradient(90deg, var(--cabal-energy-1), var(--cabal-energy-2), var(--cabal-energy-3), var(--cabal-energy-2), var(--cabal-energy-1));
 
@@ -268,8 +278,12 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--cabal-ember);
+  outline: 3px solid var(--cabal-focus);
   outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--cabal-focus-halo);
+}
+:focus:not(:focus-visible) {
+  outline: none;
 }
 
 blockquote {
@@ -3163,6 +3177,24 @@ ul.post-comments > li.post-comment {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+/* Undo toast (Material snackbar habit): text plus one action, tappable. */
+.cabal-toast.has-action {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding-right: 0.4rem;
+}
+.cabal-toast.has-action.is-visible {
+  pointer-events: auto;
+}
+.cabal-toast-action {
+  min-height: 2.1rem;
+  padding: 0.3rem 0.8rem;
+  background: transparent;
+  border-color: transparent;
+  color: var(--cabal-energy-3);
+  font-weight: 700;
+}
 
 @media (max-width: 768px) {
   .cabal-toast {
@@ -3775,3 +3807,105 @@ button.is-working,
   }
 }
 
+/* ---- Usability: Material-style state layers. One faint tint of the
+ * control's own text colour on hover (8%) and press (14%), on every
+ * pressable thing, so all controls feel equally tappable. ---- */
+button,
+a[role="button"],
+.ring-tab,
+summary {
+  position: relative;
+}
+button::before,
+a[role="button"]::before,
+.ring-tab::before,
+summary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--cabal-duration-quick) var(--cabal-ease);
+}
+button:hover:not(:disabled)::before,
+a[role="button"]:hover::before,
+.ring-tab:hover::before,
+summary:hover::before {
+  opacity: var(--cabal-state-hover);
+}
+button:active:not(:disabled)::before,
+a[role="button"]:active::before,
+.ring-tab:active::before,
+summary:active::before {
+  opacity: var(--cabal-state-press);
+}
+
+/* ---- Usability: 48px touch targets on touch screens only; desktop stays
+ * compact. ---- */
+@media (pointer: coarse) {
+  button,
+  a[role="button"],
+  .btn-sm,
+  .ring-tab,
+  summary,
+  select,
+  input:not([type="checkbox"]):not([type="radio"]) {
+    min-height: var(--cabal-touch-min);
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]) {
+    min-height: var(--cabal-touch-min);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+/* ---- Usability: loading placeholders. Neutral (not energy): the energy
+ * gradient stays reserved for Cabal doing work on your behalf. ---- */
+@keyframes cabal-skeleton-shine {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 48rem;
+  margin: 1.5rem auto;
+  padding: 0 1rem;
+}
+.skeleton > [class^="skeleton-"] {
+  border-radius: var(--cabal-radius);
+  background: linear-gradient(90deg, var(--cabal-skeleton) 30%, var(--cabal-skeleton-shine) 50%, var(--cabal-skeleton) 70%);
+  background-size: 200% 100%;
+  animation: cabal-skeleton-shine 1.4s ease-in-out infinite;
+}
+.skeleton-title { height: 1.9rem; width: 55%; }
+.skeleton-line { height: 0.9rem; width: 80%; }
+.skeleton-line.skeleton-short { width: 35%; }
+.skeleton-gap { height: 0.5rem; background: none !important; animation: none !important; }
+.skeleton-card { height: 7rem; }
+.skeleton-row { height: 3.4rem; }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton > [class^="skeleton-"] { animation: none; }
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

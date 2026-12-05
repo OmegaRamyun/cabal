@@ -16,6 +16,7 @@ import {
   bytesToHex, hexToBytes,
 } from "./nostr-schnorr.mjs";
 import { cleanStats } from "./engagement.mjs";
+import { showToast } from "./nav.mjs";
 import { cleanPlan } from "./planner.mjs";
 import { memberPubkeys, ensureMemberInDoc } from "./membership.mjs";
 import { encryptPayload, maybeDecrypt, isEncrypted } from "./envelope.mjs";
@@ -1674,7 +1675,7 @@ export function mount(rootEl, ctx = {}) {
       el("p", { class: "privacy" }, PRIVACY_LINE),
       el("p", { class: `relay-${s.kind}` }, s.label));
     const ul = el("ul", {});
-    for (const r of relays) ul.append(el("li", {}, `${relayLabel(r)}: ${STATUS_WORDS[statusMap[r]] ?? "not checked yet"} `, el("button", { type: "button", onclick: () => { removeRelay(r, ctx.storage); ctx.onRelaysChanged?.(); render(); } }, "Remove")));
+    for (const r of relays) ul.append(el("li", {}, `${relayLabel(r)}: ${STATUS_WORDS[statusMap[r]] ?? "not checked yet"} `, el("button", { type: "button", onclick: () => { const before = loadRelays(ctx.storage).relays; removeRelay(r, ctx.storage); ctx.onRelaysChanged?.(); render(); showToast(`Removed ${relayLabel(r)}.`, { doc: rootEl.ownerDocument, action: { label: "Undo", onAction: () => { saveRelays(before, ctx.storage); ctx.onRelaysChanged?.(); render(); } } }); } }, "Remove")));
     box.append(ul);
     if (!configured || !relays.length) box.append(el("button", { type: "button", onclick: () => { useDefaultRelays(ctx.storage); ctx.onRelaysChanged?.(); render(); } }, "Turn on the Cabal Relay"));
     const inp = el("input", { type: "text", placeholder: "wss://relay.example.com", "aria-label": "Relay address" });

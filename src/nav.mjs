@@ -147,12 +147,29 @@ export function backTargetForRoute(parsed, opts = {}) {
 
 let toastTimer = null;
 
+let pendingCommit = null;
+/** Run a pending undoable change now (a new toast replaced it, or the page is leaving). */
+export function flushPendingToast() {
+  const fn = pendingCommit;
+  pendingCommit = null;
+  if (fn) { try { fn(); } catch { /* the change's own error handling applies */ } }
+}
+if (typeof globalThis.addEventListener === 'function') {
+  globalThis.addEventListener('pagehide', flushPendingToast);
+  globalThis.addEventListener('hashchange', flushPendingToast);
+}
+
 /**
- * showToast(message, opts?) — transient status toast for copy actions.
- * Node-safe when document is absent.
+ * showToast(message, opts?) — transient status toast. Node-safe when
+ * document is absent.
+ * opts.action = { label, onAction, onCommit }: Material-style undo. The toast
+ * shows a button for durationMs (default 6 s). Tapping it calls onAction;
+ * otherwise onCommit runs when the toast closes, when another toast replaces
+ * it, or when the person leaves the page, so a change is never lost.
  */
-export function showToast(message, { durationMs = 2400, doc = globalThis.document } = {}) {
-  if (!doc || !doc.body) return;
+export function showToast(message, { durationMs, doc = globalThis.document, action = null } = {}) {
+  flushPendingToast();
+  if (!doc || !doc.body) { if (action?.onCommit) action.onCommit(); return; }
   let el = doc.querySelector('#cabal-toast');
   if (!el) {
     el = doc.createElement('div');
@@ -162,12 +179,34 @@ export function showToast(message, { durationMs = 2400, doc = globalThis.documen
     el.setAttribute('aria-live', 'polite');
     doc.body.appendChild(el);
   }
-  el.textContent = String(message ?? '');
+  el.textContent = '';
+  const text = doc.createElement('span');
+  text.textContent = String(message ?? '');
+  el.append(text);
+  const ms = durationMs ?? (action ? 6000 : 2400);
+  if (action) {
+    pendingCommit = typeof action.onCommit === 'function' ? action.onCommit : () => {};
+    const btn = doc.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cabal-toast-action';
+    btn.textContent = action.label || 'Undo';
+    btn.addEventListener('click', () => {
+      pendingCommit = null;
+      if (toastTimer) clearTimeout(toastTimer);
+      el.classList.remove('is-visible', 'has-action');
+      try { action.onAction?.(); } catch { /* ignore */ }
+    });
+    el.append(btn);
+    el.classList.add('has-action');
+  } else {
+    el.classList.remove('has-action');
+  }
   el.classList.add('is-visible');
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
-    el.classList.remove('is-visible');
-  }, durationMs);
+    el.classList.remove('is-visible', 'has-action');
+    flushPendingToast();
+  }, ms);
 }
 
 function upgradeTopbarNav(doc) {

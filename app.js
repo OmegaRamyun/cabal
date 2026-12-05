@@ -43,6 +43,7 @@ import * as reminders from './src/reminders.mjs';
 import * as ai from './src/ai.mjs';
 import * as webring from './src/webring.mjs';
 import * as notify from './src/notify.mjs';
+import { showSkeleton } from './src/skeleton.mjs';
 import { mergeSyncedIntoStore } from './src/sync-target.mjs';
 
 const backend = createStore();
@@ -576,6 +577,7 @@ async function loadFormatUsage(formatIds) {
  * failed query leaves the unranked view, never an error.
  */
 async function renderCampaigns(view) {
+  if (!view.childElementCount) showSkeleton(view, 'list', 'Loading rings…');
   const formatsList = await loadMergedFormats();
   const statics = await loadStaticCampaigns();
   const merged = discovery.mergeLists(statics, store.campaigns);
@@ -821,6 +823,7 @@ async function route() {
     // panel's opt-in list is not auto-configured).
     const frag = nostr.parseCampaignLinkFragment(parsed.hash);
     if (frag) {
+      showSkeleton(view, 'ring', 'Opening the ring…');
       // V81: fetch from the UNION of the user's configured relays and the
       // link's relays (V80 folded in) — the configured list must not
       // overrule the link, or a joiner on a different relay finds nothing.

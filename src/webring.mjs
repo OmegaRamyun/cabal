@@ -11,6 +11,7 @@
 
 import { isValidWebhookUrl, buildPayload, CAMPAIGN_DISCLOSURE, ANNOUNCEMENT_GUIDE } from "./discord.mjs";
 import * as kickstarter from "./kickstarter.mjs";
+import { showToast } from "./nav.mjs";
 
 export const STORAGE_KEY = "cabal.v2.webrings";
 export const MAX_WEBRINGS = 5;
@@ -257,8 +258,10 @@ export function mountSettings(rootEl, { storage = globalThis.localStorage, getRi
       });
       const forget = el("button", { type: "button", class: "btn-sm", text: "Forget" });
       forget.addEventListener("click", () => {
-        saveWebrings(storage, loadWebrings(storage).filter((x) => x.id !== w.id));
+        const before = loadWebrings(storage);
+        saveWebrings(storage, before.filter((x) => x.id !== w.id));
         render();
+        showToast(`Forgot ${w.label}.`, { doc, action: { label: "Undo", onAction: () => { saveWebrings(storage, before); render(); } } });
       });
       wrap.append(el("div", { class: "webring-entry", "data-webring": w.id },
         el("h4", { text: w.label }), picks, el("div", { class: "webring-actions" }, go, " ", forget), status));
