@@ -1,12 +1,10 @@
 // cabal-api — a small Cloudflare Worker (free plan) for the Cabal app.
 //   GET  /            health check
 //   GET  /tags?url=   Steam/itch tags for a game link (CORS: any site; public data)
-//   POST /discord     Discord interactions endpoint (the bot)
-//   /bridge/*, /telegram  chat notifications for rings (bridge.js)
+//   /bridge/*         ring pings and #webring feeds on Discord (bridge.js)
 // Separate from the Nosflare relay Worker (cabal-relay): never reuse that name.
 
 import { tagsFor } from "./tags.js";
-import { handleInteraction } from "./bot.js";
 import { routeBridge } from "./bridge.js";
 
 const TAG_CACHE_SECONDS = 6 * 3600;
@@ -42,10 +40,6 @@ export default {
     if (pathname === "/tags" && request.method === "GET") return handleTags(request);
     const bridged = await routeBridge(request, env);
     if (bridged) return bridged;
-    if (pathname === "/discord" && request.method === "POST") {
-      if (!env.DISCORD_PUBLIC_KEY) return new Response("Bot not configured", { status: 503 });
-      return handleInteraction(request, env, { waitUntil: (p) => ctx.waitUntil(p) });
-    }
     return new Response("Not found", { status: 404 });
   },
 };

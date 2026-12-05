@@ -1,6 +1,6 @@
 // V80p/V80s — Settings: the third and last place in the nav (Home, Discover,
-// Settings). Sync & relays, the optional AI key (V80f), Discord webrings
-// (V80r), how Cabal works, terms, and the Lightning donation.
+// Settings). Sync & relays, the optional AI key (V80f), appearance, notifications
+// how Cabal works, terms, and the Lightning donation.
 // DOM only in mount(); every value shown is set with textContent.
 
 export const LIGHTNING_ADDRESS = "snugglymarsh731@walletofsatoshi.com";
@@ -11,7 +11,7 @@ export const DONATE_QR = "assets/donate-qr.svg"; // regenerate with scripts/dona
 export const lightningUri = (addr = LIGHTNING_ADDRESS) => `lightning:${addr}`;
 
 /** Section ids, in page order (tests pin this). Extra sections slot in via ctx. */
-export const SECTIONS = Object.freeze(["appearance", "sync", "notify", "ai", "webrings", "about", "donate"]);
+export const SECTIONS = Object.freeze(["appearance", "sync", "notify", "ai", "about", "donate"]);
 
 function el(doc, tag, props = {}, ...kids) {
   const n = doc.createElement(tag);
@@ -31,7 +31,6 @@ function el(doc, tag, props = {}, ...kids) {
  *   ctx.mountAppearance(el) → System / Light / Dark (Dec 5)
  *   ctx.mountNotify(el)    → new-post notifications (V80u)
  *   ctx.mountAi(el)        → optional AI helpers settings (V80f)
- *   ctx.mountWebrings(el)  → Discord webrings (V80r)
  * A section whose mounter is missing is left out.
  */
 export function mount(rootEl, ctx = {}) {
@@ -76,13 +75,6 @@ export function mount(rootEl, ctx = {}) {
     s.append(body);
     rootEl.append(s);
     ctx.mountAi(body);
-  }
-  if (ctx.mountWebrings) {
-    const s = section("webrings", "Discord webrings", "Show your rings on a board in your Discord server. Cabal updates the board when you tap Update board.");
-    const body = el(doc, "div");
-    s.append(body);
-    rootEl.append(s);
-    ctx.mountWebrings(body);
   }
 
   const about = section("about", "About");

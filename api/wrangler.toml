@@ -3,27 +3,9 @@ name = "cabal-api"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
-# Discord bot storage (one key per server). Create it once:
-#   npx wrangler kv namespace create WEBRING -c wrangler.toml
-# then paste the id it prints below and uncomment.
-# [[kv_namespaces]]
-# binding = "WEBRING"
-# id = "PASTE_ID_HERE"
-
-# DISCORD_PUBLIC_KEY is set as a secret, not here:
-#   npx wrangler secret put DISCORD_PUBLIC_KEY -c wrangler.toml
-
-# Chat notification bridge storage (ring settings, Telegram link codes).
+# Discord ring pings + #webring feeds: ring settings and webhook links.
 #   npx wrangler kv namespace create BRIDGE -c wrangler.toml
 # then paste the id below and uncomment.
 # [[kv_namespaces]]
 # binding = "BRIDGE"
 # id = "PASTE_ID_HERE"
-
-# Telegram (optional), as secrets:
-#   npx wrangler secret put TELEGRAM_BOT_TOKEN -c wrangler.toml       (from @BotFather)
-#   npx wrangler secret put TELEGRAM_WEBHOOK_SECRET -c wrangler.toml  (any long random string)
-# and as a plain variable, the bot's username without @:
-# [vars]
-# TELEGRAM_BOT_USERNAME = "YourCabalBot"
-

@@ -12,7 +12,6 @@ import * as campaignModel from './campaign.mjs';
 import * as engagement from './engagement.mjs';
 import * as kickstarter from './kickstarter.mjs';
 import * as planner from './planner.mjs';
-import * as webring from './webring.mjs';
 import * as bridge from './bridge.mjs';
 import { ringSummary, resolveStore } from './home.mjs';
 import * as quoteComposer from './quote-composer.mjs';
@@ -879,8 +878,6 @@ export function mount(rootEl, ctx) {
       .join('') +
       (stack.overflow > 0 ? `<span class="avatar avatar-sm avatar-overflow">+${stack.overflow}</span>` : '');
 
-    // V80r: Discord webrings saved in this browser (members only).
-    const webrings = alreadyMember ? webring.loadWebrings(globalThis.localStorage) : [];
     const feedHtml = (posts.length ? '<p class="ring-engagement muted" data-ring-engagement hidden></p>' : '') + (posts.length
       ? posts
           .map((post) => {
@@ -898,7 +895,7 @@ export function mount(rootEl, ctx) {
                 </div>
               </div>
               ${post.text ? `<blockquote>&ldquo;${esc(post.text)}&rdquo;</blockquote>` : ''}
-              <p class="anchor-meta"><a href="${esc(post.url)}" target="_blank" rel="noopener noreferrer">View post</a>${webrings.length ? ` <button type="button" class="btn-sm" data-discord-card="${esc(post.id)}">Send to Discord</button>` : ''}</p>
+              <p class="anchor-meta"><a href="${esc(post.url)}" target="_blank" rel="noopener noreferrer">View post</a></p>
               ${renderCommentsHtml(post)}
               ${renderPostActionHtml(post, alreadyMember, me)}
               ${
@@ -958,17 +955,6 @@ export function mount(rootEl, ctx) {
           <h3 class="section-eyebrow">Your tracking links</h3>
           <p class="explainer">Use these links in your posts. They show your name in the developer’s Kickstarter and Steam statistics, so the developer can see who sent each visitor.</p>
           <ul class="tracking-links">${myLinks.map((l) => `<li><span class="tracking-label">${esc(l.label)}</span> <code class="tracking-url">${esc(l.url)}</code> <button type="button" class="btn-sm" data-copy-link="${esc(l.url)}">Copy</button></li>`).join('')}</ul>
-        </section>`
-      : '';
-    const discordHtml = webrings.length
-      ? `<section class="ring-discord" aria-label="Discord webrings">
-          <h3 class="section-eyebrow">Discord</h3>
-          <div class="webring-actions">
-            ${webrings.length > 1 ? `<select data-webring-pick aria-label="Webring">${webrings.map((w) => `<option value="${esc(w.id)}">${esc(w.label)}</option>`).join('')}</select>` : ''}
-            <button type="button" class="btn-sm" data-webring-board>Update board</button>
-            <a class="btn-sm" href="#/settings">Webring settings</a>
-          </div>
-          <p class="muted" data-webring-status aria-live="polite">${esc(webrings.length > 1 ? 'Board and post cards go to the webring picked here.' : `Board and post cards go to ${webrings[0].label}.`)}</p>
         </section>`
       : '';
     // V80n: the ring's post calendar. Slots sync with the ring; "I posted
@@ -1074,7 +1060,6 @@ export function mount(rootEl, ctx) {
 
         ${kickstarterHtml}
         ${trackingHtml}
-        ${discordHtml}
         ${alreadyMember && bridge.isAvailable() ? '<section class="ring-chat" data-ring-chat hidden></section>' : ''}
         ${planHtml}
         ${templatesHtml}
@@ -1116,6 +1101,8 @@ export function mount(rootEl, ctx) {
                         <option value="clip">Clip</option>
                       </select>
                     </label>
+                    ${bridge.isAvailable() ? `<label class="showcase-check"><input type="checkbox" name="showcase" checked> Showcase: show this post in members' #webring channels
+                      <span class="muted">Untick it for updates like "my post is up". Showcase posts are seen by each member's community.</span></label>` : ''}
                     <div class="cabal-form-footer">
                       <button type="submit" class="primary btn-md">Add post</button>
                     </div>
@@ -1277,6 +1264,7 @@ export function mount(rootEl, ctx) {
         const author = String(data.get('author') || '').trim();
         const text = String(data.get('text') || '').trim();
         const kind = String(data.get('kind') || 'other').trim();
+        const showcase = data.get('showcase') === 'on';
         const errEl = rootEl.querySelector('#add-post-errors');
         const errors = [];
         if (!/^https?:\/\//i.test(url)) errors.push('Enter the full post link. It starts with https://.');
@@ -1319,7 +1307,7 @@ export function mount(rootEl, ctx) {
           render();
           // Upload the ring and announce the new post in the ring's chats.
           const added = (updated.posts || []).find((p) => !before.has(p.id));
-          if (added && typeof ctx?.onPostAdded === 'function') ctx.onPostAdded({ campaignId: campaign.id, post: added });
+          if (added && typeof ctx?.onPostAdded === 'function') ctx.onPostAdded({ campaignId: campaign.id, post: added, showcase });
         } catch (err) {
           errEl.textContent = err.message;
           errEl.hidden = false;
@@ -1331,6 +1319,7 @@ export function mount(rootEl, ctx) {
       void bridge.mountRingSection(chatSlot, {
         campaign,
         isCreator: amCreator || isLocalSoloCreator,
+        handle: me.handle || '',
         toast: (m) => showToast(m, { doc: rootEl.ownerDocument }),
       });
     }
@@ -1431,32 +1420,6 @@ export function mount(rootEl, ctx) {
         const url = btn.dataset.copyLink;
         try { await navigator.clipboard.writeText(url); showToast('Link copied', { doc: rootEl.ownerDocument }); }
         catch { showToast('Cabal cannot copy the link. Select it and copy it yourself.', { doc: rootEl.ownerDocument }); }
-      });
-    });
-    // V80r: Discord board + post cards (human taps only).
-    const pickedWebring = () => rootEl.querySelector('[data-webring-pick]')?.value || webrings[0]?.id;
-    const webringStatus = (t) => { const n = rootEl.querySelector('[data-webring-status]'); if (n) n.textContent = t; };
-    const boardBtn = rootEl.querySelector('[data-webring-board]');
-    if (boardBtn) {
-      boardBtn.addEventListener('click', async () => {
-        boardBtn.disabled = true; boardBtn.classList.add('is-working');
-        webringStatus('Sending to Discord\u2026');
-        const all = Array.isArray(ctx?.store?.campaigns) ? ctx.store.campaigns : [campaign];
-        const res = await webring.updateBoard(globalThis.localStorage, pickedWebring(), all.some((c) => c.id === campaign.id) ? all : [...all, campaign]);
-        boardBtn.disabled = false; boardBtn.classList.remove('is-working');
-        webringStatus(res.ok ? (res.edited ? 'Board updated in Discord.' : 'Board posted in Discord.') : res.error);
-      });
-    }
-    rootEl.querySelectorAll('[data-discord-card]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const post = posts.find((p) => p.id === btn.dataset.discordCard);
-        const entry = webring.loadWebrings(globalThis.localStorage).find((w) => w.id === pickedWebring());
-        if (!post || !entry) return;
-        btn.disabled = true; btn.classList.add('is-working');
-        const res = await webring.sendCard(entry, campaign, post);
-        btn.disabled = false; btn.classList.remove('is-working');
-        if (res.ok) btn.textContent = 'Sent \u2713';
-        showToast(res.ok ? `Card sent to ${entry.label}` : res.error, { doc: rootEl.ownerDocument });
       });
     });
     // V80q: the creator saves the Kickstarter launch/end dates (ring window).

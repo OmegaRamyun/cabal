@@ -37,11 +37,11 @@ test("CSP: every host the app calls is allowed", () => {
   const needed = [
     ...Object.values(PROVIDERS).map((p) => origin(p.base ?? "https://api.anthropic.com")),
     origin(BSKY_API),
-    "https://discord.com", "https://discordapp.com", "https://canary.discord.com", "https://ptb.discord.com",
   ];
   if (CABAL_API) needed.push(origin(CABAL_API));
   for (const h of needed) assert.ok(allowed.includes(h), `connect-src is missing ${h}`);
   assert.ok(allowed.includes("wss:"), "relays: people can add any wss relay");
+  assert.ok(!allowed.some((h) => h.includes("discord")), "Discord is reached only through the cabal-api Worker now");
 });
 
 test("version.json is never cached (the update banner depends on it)", () => {

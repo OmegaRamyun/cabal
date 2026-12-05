@@ -29,7 +29,7 @@ test("donation: address, lightning URI, QR asset present", () => {
   assert.equal(settings.lightningUri(), "lightning:snugglymarsh731@walletofsatoshi.com");
   const svg = readFileSync(new URL(`../${settings.DONATE_QR}`, import.meta.url), "utf8");
   assert.match(svg, /^<svg [^>]*aria-label="QR code for the Lightning address snugglymarsh731@walletofsatoshi\.com"/);
-  assert.deepEqual(settings.SECTIONS, ["appearance", "sync", "notify", "ai", "webrings", "about", "donate"]);
+  assert.deepEqual(settings.SECTIONS, ["appearance", "sync", "notify", "ai", "about", "donate"]);
   assert.equal(settings.BUY_ME_A_COFFEE, "https://buymeacoffee.com/omegaramyun");
 });
 

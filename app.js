@@ -11,7 +11,7 @@
 //                          templates as nodes, edges from real data
 //   #/campaigns/new       New post format (V49 create form, renamed V69)
 //   #/format/<id>         one campaign template's page
-//   #/settings            settings: relays, AI key, Discord webrings, terms, donate
+//   #/settings            settings: appearance, sync, notifications, AI key, terms, donate
 //                         (#/tools is a legacy alias — V80p removed the tools page)
 //   #/terms               disclaimers and terms
 //   #/intro[/how|/theory] intro pages — what Cabal is, how it works, the theory
@@ -41,7 +41,6 @@ import * as settings from './src/settings.mjs';
 import * as discoverList from './src/discover-list.mjs';
 import * as reminders from './src/reminders.mjs';
 import * as ai from './src/ai.mjs';
-import * as webring from './src/webring.mjs';
 import * as notify from './src/notify.mjs';
 import { showSkeleton } from './src/skeleton.mjs';
 import * as theme from './src/theme.mjs';
@@ -430,10 +429,10 @@ function renderCampaign(view, id, opts = {}) {
       campaign,
       // Dec 5: a member added a post. Upload the ring so others can see it,
       // then announce it in the ring's chats (bridge; quiet if not connected).
-      onPostAdded: async ({ campaignId, post }) => {
+      onPostAdded: async ({ campaignId, post, showcase }) => {
         await uploadRing(campaignId);
         const fresh = store.campaigns.find((c) => c.id === campaignId);
-        if (fresh) await bridge.notify(fresh, post);
+        if (fresh) await bridge.notify(fresh, post, { showcase });
       },
       onTabChange: (tab) => {
         const extras = document.querySelector('#campaign-extras');
@@ -817,7 +816,6 @@ function renderSettings(view) {
     mountAi: (el) => ai.mountSettings(el, { storage: globalThis.localStorage }),
     mountAppearance: (el) => theme.mountSettings(el, { storage: globalThis.localStorage }),
     mountNotify: (el) => notify.mountSettings(el, { storage: globalThis.localStorage }),
-    mountWebrings: (el) => webring.mountSettings(el, { storage: globalThis.localStorage, getRings: () => store.campaigns }),
     // All rings at once, so no single member signer: the panel falls back to
     // each ring's campaign key (V81). Same shared backup client as ring pages.
     mountRelays: (el) => nostr.mount(el, {

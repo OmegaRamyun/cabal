@@ -4264,3 +4264,7 @@ aside.node-panel .node-panel-open {
 }
 .ring-chat .bridge-telegram { margin-top: 0.75rem; }
 .ring-chat code { font-family: var(--cabal-mono); }
+.ring-chat .bridge-block + .bridge-block { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--cabal-outline-variant); }
+.ring-chat h4 { margin: 0 0 0.35rem; font-size: 1rem; }
+.cabal-form label.showcase-check { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.showcase-check .muted { flex-basis: 100%; font-size: 0.82rem; }
