@@ -989,23 +989,23 @@ export function mount(rootEl, ctx = {}) {
   const defs = svgEl(doc, "defs");
 
   const ringGrad = svgEl(doc, "radialGradient", { id: "cabal-ring-fill", cx: "38%", cy: "32%", r: "68%" });
-  ringGrad.appendChild(svgEl(doc, "stop", { offset: "0%", "stop-color": "#342015" }));
-  ringGrad.appendChild(svgEl(doc, "stop", { offset: "70%", "stop-color": "#1c130e" }));
-  ringGrad.appendChild(svgEl(doc, "stop", { offset: "100%", "stop-color": "#120d0a" }));
+  ringGrad.appendChild(svgEl(doc, "stop", { offset: "0%", style: "stop-color: var(--cabal-node-ring-0)" }));
+  ringGrad.appendChild(svgEl(doc, "stop", { offset: "70%", style: "stop-color: var(--cabal-node-ring-1)" }));
+  ringGrad.appendChild(svgEl(doc, "stop", { offset: "100%", style: "stop-color: var(--cabal-node-ring-2)" }));
   defs.appendChild(ringGrad);
 
   const fmtGrad = svgEl(doc, "radialGradient", { id: "cabal-format-fill", cx: "38%", cy: "32%", r: "68%" });
-  fmtGrad.appendChild(svgEl(doc, "stop", { offset: "0%", "stop-color": "#352a14" }));
-  fmtGrad.appendChild(svgEl(doc, "stop", { offset: "70%", "stop-color": "#1c170d" }));
-  fmtGrad.appendChild(svgEl(doc, "stop", { offset: "100%", "stop-color": "#13100a" }));
+  fmtGrad.appendChild(svgEl(doc, "stop", { offset: "0%", style: "stop-color: var(--cabal-node-fmt-0)" }));
+  fmtGrad.appendChild(svgEl(doc, "stop", { offset: "70%", style: "stop-color: var(--cabal-node-fmt-1)" }));
+  fmtGrad.appendChild(svgEl(doc, "stop", { offset: "100%", style: "stop-color: var(--cabal-node-fmt-2)" }));
   defs.appendChild(fmtGrad);
 
   const ringGlow = svgEl(doc, "filter", { id: "cabal-glow-ring", x: "-45%", y: "-45%", width: "190%", height: "190%" });
-  ringGlow.appendChild(svgEl(doc, "feDropShadow", { dx: "0", dy: "0", stdDeviation: "3.5", "flood-color": "#c8501e", "flood-opacity": "0.42" }));
+  ringGlow.appendChild(svgEl(doc, "feDropShadow", { dx: "0", dy: "0", stdDeviation: "3.5", style: "flood-color: var(--cabal-ember)", "flood-opacity": "0.42" }));
   defs.appendChild(ringGlow);
 
   const fmtGlow = svgEl(doc, "filter", { id: "cabal-glow-format", x: "-45%", y: "-45%", width: "190%", height: "190%" });
-  fmtGlow.appendChild(svgEl(doc, "feDropShadow", { dx: "0", dy: "0", stdDeviation: "4", "flood-color": "#c9a24a", "flood-opacity": "0.45" }));
+  fmtGlow.appendChild(svgEl(doc, "feDropShadow", { dx: "0", dy: "0", stdDeviation: "4", style: "flood-color: var(--cabal-gold)", "flood-opacity": "0.45" }));
   defs.appendChild(fmtGlow);
 
   svg.appendChild(defs);

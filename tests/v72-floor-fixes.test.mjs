@@ -44,6 +44,9 @@ function ruleBody(text, selector) {
   return m[1];
 }
 function pastTokenBlock(text) {
+  // Theme token blocks (dark + light, Dec 5) end at an explicit marker.
+  const marker = text.indexOf("/* ==== end of theme tokens ==== */");
+  if (marker >= 0) return text.slice(marker).split("\n").slice(1).join("\n");
   const lines = text.split("\n");
   let end = 0;
   for (let i = 0; i < lines.length; i++) {

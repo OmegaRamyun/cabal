@@ -11,7 +11,7 @@ export const DONATE_QR = "assets/donate-qr.svg"; // regenerate with scripts/dona
 export const lightningUri = (addr = LIGHTNING_ADDRESS) => `lightning:${addr}`;
 
 /** Section ids, in page order (tests pin this). Extra sections slot in via ctx. */
-export const SECTIONS = Object.freeze(["sync", "notify", "ai", "webrings", "about", "donate"]);
+export const SECTIONS = Object.freeze(["appearance", "sync", "notify", "ai", "webrings", "about", "donate"]);
 
 function el(doc, tag, props = {}, ...kids) {
   const n = doc.createElement(tag);
@@ -28,6 +28,7 @@ function el(doc, tag, props = {}, ...kids) {
 /**
  * mount(rootEl, ctx):
  *   ctx.mountRelays(el)    → the Nostr sync panel (relays + ring sync)
+ *   ctx.mountAppearance(el) → System / Light / Dark (Dec 5)
  *   ctx.mountNotify(el)    → new-post notifications (V80u)
  *   ctx.mountAi(el)        → optional AI helpers settings (V80f)
  *   ctx.mountWebrings(el)  → Discord webrings (V80r)
@@ -48,6 +49,13 @@ export function mount(rootEl, ctx = {}) {
     return s;
   };
 
+  if (ctx.mountAppearance) {
+    const s = section("appearance", "Appearance");
+    const body = el(doc, "div");
+    s.append(body);
+    rootEl.append(s);
+    ctx.mountAppearance(body);
+  }
   if (ctx.mountRelays) {
     const s = section("sync", "Sync", "Cabal keeps every member of a ring up to date. You do not need to change anything here.");
     const body = el(doc, "div");

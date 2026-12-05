@@ -44,6 +44,7 @@ import * as ai from './src/ai.mjs';
 import * as webring from './src/webring.mjs';
 import * as notify from './src/notify.mjs';
 import { showSkeleton } from './src/skeleton.mjs';
+import * as theme from './src/theme.mjs';
 import { mergeSyncedIntoStore } from './src/sync-target.mjs';
 
 const backend = createStore();
@@ -778,6 +779,7 @@ function renderSettings(view) {
   settings.mount(view, {
     storage: globalThis.localStorage,
     mountAi: (el) => ai.mountSettings(el, { storage: globalThis.localStorage }),
+    mountAppearance: (el) => theme.mountSettings(el, { storage: globalThis.localStorage }),
     mountNotify: (el) => notify.mountSettings(el, { storage: globalThis.localStorage }),
     mountWebrings: (el) => webring.mountSettings(el, { storage: globalThis.localStorage, getRings: () => store.campaigns }),
     // All rings at once, so no single member signer: the panel falls back to
@@ -1016,6 +1018,7 @@ function start() {
   // (first-run screen's "See a demo ring").
   renderDemoBanner();
   chrome = navChrome.mountChrome(document);
+  theme.watchSystem(document);
   // V80n: planner reminders while Cabal is open (toast + optional notification).
   reminders.start({
     getRings: () => store.campaigns,

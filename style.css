@@ -91,6 +91,14 @@
 /* ---- design tokens ---- */
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
+  --cabal-toast-action: #ffd27a;
+  --cabal-node-ring-0: #342015;
+  --cabal-node-ring-1: #1c130e;
+  --cabal-node-ring-2: #120d0a;
+  --cabal-node-fmt-0: #352a14;
+  --cabal-node-fmt-1: #1c170d;
+  --cabal-node-fmt-2: #13100a;
   /* 4-surface elevation ramp (ground -> panel -> raised -> overlay). */
   --cabal-surface-0: #0b0908;
   --cabal-surface-1: rgba(20, 16, 13, 0.86);
@@ -114,6 +122,8 @@
   --cabal-bg-glow-ember: rgba(201, 120, 60, 0.13);
   --cabal-bg-glow-gold: rgba(201, 162, 74, 0.06);
   --cabal-paper: #ffffff;
+  /* Text on ember fills: light in both themes. */
+  --cabal-on-ember: #fdf6ec;
   --cabal-gold: #c9a24a;
   --cabal-gold-bright: #dfc073;
   --cabal-gold-soft: rgba(201, 162, 74, 0.12);
@@ -155,7 +165,7 @@
   --cabal-avatar-2: #8a6d1f;
   --cabal-avatar-3: #9c4a4a;
   --cabal-avatar-4: #6b5b95;
-  --cabal-avatar-5: #4a7d7d;
+  --cabal-avatar-5: #417070;
   --cabal-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.45);
   --cabal-shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.55);
   --cabal-shadow-strong: 0 8px 24px rgba(0, 0, 0, 0.55);
@@ -206,6 +216,80 @@
 
   --cabal-duration-slow: 600ms;
 }
+
+/* ---- Light theme (Dec 5): warm parchment. Same roles, flipped values.
+ * Ember and gold go darker so text keeps 4.5:1 on the light ground; text on
+ * ember fills (--cabal-on-ember) stays light. Chosen in Settings > Appearance
+ * (System / Light / Dark); src/theme-boot.js sets data-theme before paint. ---- */
+[data-theme="light"] {
+  color-scheme: light;
+  --cabal-surface-0: #f7f1e7;
+  --cabal-surface-1: rgba(255, 251, 244, 0.9);
+  --cabal-surface-2: #fffaf2;
+  --cabal-surface-3: #f1e7d8;
+  --cabal-ground: #f7f1e7;
+  --cabal-panel: #fdf8f0;
+  --cabal-hairline: #e4d8c6;
+  --cabal-hairline-strong: #d3c3ab;
+  --cabal-input-edge: #8a7a66;
+  --cabal-ember: #b23f14;
+  --cabal-ember-deep: #a84318;
+  --cabal-ember-soft: rgba(178, 63, 20, 0.1);
+  --cabal-ember-glow: rgba(178, 63, 20, 0.18);
+  --cabal-bg-glow-ember: rgba(214, 110, 50, 0.1);
+  --cabal-bg-glow-gold: rgba(201, 162, 74, 0.12);
+  --cabal-gold: #85651a;
+  --cabal-gold-bright: #6a5012;
+  --cabal-gold-soft: rgba(133, 101, 26, 0.1);
+  --cabal-gold-border: rgba(133, 101, 26, 0.38);
+  --cabal-gold-underline: rgba(133, 101, 26, 0.35);
+  --cabal-bone: #2b231c;
+  --cabal-bone-bright: #1a140f;
+  --cabal-muted: #6b5e4f;
+  --cabal-posted: #2c7a4b;
+  --cabal-danger: #b42318;
+  --cabal-review: #94550f;
+  --cabal-error: #ad3f1b;
+  --cabal-muted-light: #75685a;
+  --cabal-bone-soft: #362c23;
+  --cabal-bone-dim: #5a4e42;
+  --cabal-bone-mid: #483d33;
+  --cabal-ember-faint: rgba(178, 63, 20, 0.06);
+  --cabal-ember-mist: rgba(178, 63, 20, 0.09);
+  --cabal-ember-line: rgba(178, 63, 20, 0.4);
+  --cabal-gold-faint: rgba(133, 101, 26, 0.07);
+  --cabal-gold-glow: rgba(133, 101, 26, 0.4);
+  --cabal-hairline-wash: rgba(211, 195, 171, 0.45);
+  --cabal-ground-veil: rgba(247, 241, 231, 0.85);
+  --cabal-surface-elevated: rgba(0, 0, 0, 0.02);
+  --cabal-surface-wash: rgba(255, 250, 242, 0.6);
+  --cabal-white-faint: rgba(60, 40, 20, 0.03);
+  --cabal-white-soft: rgba(60, 40, 20, 0.06);
+  --cabal-scrim: rgba(30, 20, 10, 0.35);
+  --cabal-posted-line: rgba(44, 122, 75, 0.35);
+  --cabal-posted-wash: rgba(44, 122, 75, 0.1);
+  --cabal-shadow-sm: 0 2px 8px rgba(60, 40, 20, 0.12);
+  --cabal-shadow-lg: 0 10px 30px rgba(60, 40, 20, 0.16);
+  --cabal-shadow-strong: 0 8px 24px rgba(60, 40, 20, 0.18);
+  --cabal-shadow-sheet: 0 -8px 28px rgba(60, 40, 20, 0.2);
+  --cabal-shadow: 0 8px 24px rgba(60, 40, 20, 0.12);
+  --cabal-top-glint: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  --cabal-energy-2: #ee7426;
+  --cabal-energy-3: #d9961a;
+  --cabal-energy-glow: rgba(238, 116, 38, 0.25);
+  --cabal-focus: #b23f14;
+  --cabal-focus-halo: rgba(178, 63, 20, 0.18);
+  --cabal-skeleton: rgba(60, 40, 20, 0.06);
+  --cabal-skeleton-shine: rgba(60, 40, 20, 0.11);
+  --cabal-toast-action: #b23f14;
+  --cabal-node-ring-0: #fff4e8;
+  --cabal-node-ring-1: #f6e2cf;
+  --cabal-node-ring-2: #eed3bb;
+  --cabal-node-fmt-0: #fff8e6;
+  --cabal-node-fmt-1: #f3e6c4;
+  --cabal-node-fmt-2: #e9d8ad;
+}
+/* ==== end of theme tokens ==== */
 
 /* ---- base elements (Pico dropped) ---- */
 html {
@@ -459,7 +543,7 @@ button.primary,
 button.quote-posted {
   background: var(--cabal-ember-deep);
   border-color: var(--cabal-ember-deep);
-  color: var(--cabal-bone-bright);
+  color: var(--cabal-on-ember);
   box-shadow: var(--cabal-top-glint);
 }
 button[type="submit"]:hover:not(:disabled),
@@ -695,7 +779,7 @@ nav {
   font-size: 0.8rem;
   background: var(--cabal-ember-deep);
   border-color: var(--cabal-ember-deep);
-  color: var(--cabal-bone-bright);
+  color: var(--cabal-on-ember);
 }
 .banner-dismiss {
   min-width: 1.9rem;
@@ -1225,7 +1309,8 @@ button.new-template {
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 700;
-  color: var(--cabal-bone-bright);
+  /* Coloured avatar fills: light initials in both themes. */
+  color: var(--cabal-on-ember);
 }
 .avatar-h0 { background: var(--cabal-avatar-0); }
 .avatar-h1 { background: var(--cabal-avatar-1); }
@@ -1526,7 +1611,7 @@ button.new-template {
 .node-action-start {
   background: var(--cabal-ember-deep);
   border: 1px solid var(--cabal-ember-deep);
-  color: var(--cabal-bone-bright);
+  color: var(--cabal-on-ember);
 }
 
 .node-action-start:hover {
@@ -1972,7 +2057,7 @@ button.new-template {
   background: var(--cabal-ember-deep);
   border: 1px solid var(--cabal-ember-deep);
   border-radius: var(--cabal-radius);
-  color: var(--cabal-bone-bright);
+  color: var(--cabal-on-ember);
   font-weight: 600;
   cursor: pointer;
 }
@@ -3192,7 +3277,7 @@ ul.post-comments > li.post-comment {
   padding: 0.3rem 0.8rem;
   background: transparent;
   border-color: transparent;
-  color: var(--cabal-energy-3);
+  color: var(--cabal-toast-action);
   font-weight: 700;
 }
 
@@ -3549,7 +3634,7 @@ ul.adopt-picker-list > li.adopt-picker-item {
   min-height: 3rem;
   width: auto;
   background: var(--cabal-ember-deep);
-  color: var(--cabal-bone-bright);
+  color: var(--cabal-on-ember);
   border: none;
   border-radius: var(--cabal-radius);
   font-size: 1rem;
@@ -3909,3 +3994,16 @@ summary:active::before {
   white-space: nowrap;
   border: 0;
 }
+
+/* ---- Appearance choice (segmented) ---- */
+.theme-choice {
+  display: inline-flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.theme-choice [aria-checked="true"] {
+  background: var(--cabal-ember-deep);
+  border-color: var(--cabal-ember-deep);
+  color: var(--cabal-on-ember);
+}
+
