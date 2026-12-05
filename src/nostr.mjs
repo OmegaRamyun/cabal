@@ -498,6 +498,19 @@ const withFormatTags = (tags, campaign) => {
  * the campaign key. `stripLocal` strips only `nostr`/`key`, so
  * `memberPubkeys` rides through into the published doc.
  */
+/**
+ * Dec 5 — NIP-09 deletion request (kind 5). Relays that honour it erase the
+ * listed events and, for an "a" address, every version of it up to this
+ * request's created_at. Only events signed by the same key are erased.
+ */
+export const KIND_DELETION = 5;
+export function deletionEvent({ address = null, eventIds = [], createdAt, reason = "" } = {}) {
+  const tags = [];
+  if (address) tags.push(["a", address], ["k", String(KIND_CAMPAIGN)]);
+  for (const id of eventIds) if (/^[0-9a-f]{64}$/.test(id ?? "")) tags.push(["e", id]);
+  return { kind: KIND_DELETION, created_at: createdAt ?? nowSec(), tags, content: reason };
+}
+
 export function campaignEvent(campaign, { createdAt } = {}) {
   const c = stripLocal(campaign);
   c.posts = (campaign.posts ?? []).map((p) => ({
@@ -729,6 +742,8 @@ export function applyRelayEvents(localCampaigns, events, opts = {}) {
       for (const k of ["game", "title", "members", "window", "anchorPost", "demo"]) if (k in raw) c[k] = raw[k];
       // V80n: the ring's post calendar (validated; personal "done" state stays local).
       if (Array.isArray(raw.plan)) c.plan = cleanPlan(raw.plan);
+      // Dec 5: the creator deleted the ring. Members' Cabals remove it on sync.
+      if (raw.deleted === true) { c.deleted = true; c.deletedAt = iso(raw.deletedAt) ?? new Date(ev.created_at * 1000).toISOString(); }
       // V48/V58: adopt validated format ids (mapping legacy raw.formatId ->
       // first entry of formatIds and dropping the legacy key) so a ring synced
       // from a relay keeps its template links and tags future events.

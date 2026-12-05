@@ -93,6 +93,7 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --cabal-toast-action: #ffd27a;
+  --cabal-on-danger: #1a0b07;
   /* Material 3 surfaces + shapes (Dec 5, Map first): tonal containers,
    * outlines, a "selected" tonal fill, and the M3 corner scale. */
   --cabal-container-low: #110d0b;
@@ -301,6 +302,7 @@
   --cabal-skeleton: rgba(60, 40, 20, 0.06);
   --cabal-skeleton-shine: rgba(60, 40, 20, 0.11);
   --cabal-toast-action: #b23f14;
+  --cabal-on-danger: #fdf6ec;
   --cabal-container-low: #fbf6ee;
   --cabal-container: #f3eadd;
   --cabal-container-high: #ece0cf;
@@ -4269,3 +4271,39 @@ aside.node-panel .node-panel-open {
 .cabal-form label.showcase-check { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
 .showcase-check .muted { flex-basis: 100%; font-size: 0.82rem; }
 .field-hint { display: block; margin-top: 0.3rem; font-size: 0.8rem; font-weight: 400; }
+
+/* ---- Leave / delete a ring ---- */
+.ring-exit {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--cabal-outline-variant);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.ring-exit p { margin: 0; }
+button.danger-btn {
+  background: transparent;
+  border-color: var(--cabal-danger);
+  color: var(--cabal-danger);
+}
+.cabal-dialog button.danger-btn {
+  background: var(--cabal-danger);
+  border-color: var(--cabal-danger);
+  color: var(--cabal-on-danger);
+}
+.cabal-dialog {
+  max-width: min(28rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 0;
+  border-radius: var(--cabal-shape-xl);
+  background: var(--cabal-container-high);
+  color: var(--cabal-bone);
+  box-shadow: var(--cabal-elev-2);
+}
+.cabal-dialog::backdrop { background: var(--cabal-scrim); }
+.cabal-dialog h2 { margin: 0 0 0.5rem; font-size: 1.35rem; }
+.cabal-dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
+/* Keep toasts above the sticky "Start a ring" bar. */
+body.has-ringless-cta .cabal-toast { bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }

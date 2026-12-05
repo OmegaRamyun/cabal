@@ -45,6 +45,7 @@ import * as notify from './src/notify.mjs';
 import { showSkeleton } from './src/skeleton.mjs';
 import * as theme from './src/theme.mjs';
 import * as bridge from './src/bridge.mjs';
+import * as ringExit from './src/ring-exit.mjs';
 import { mergeSyncedIntoStore } from './src/sync-target.mjs';
 
 const backend = createStore();
@@ -276,6 +277,132 @@ function getBackupClient() {
  */
 const ensureOnRelayTried = new Set();
 
+// ---- Dec 5: leaving and deleting rings ----
+function relayClientForRing(campaignId) {
+  const st = globalThis.localStorage;
+  const relayInfo = nostr.loadRelays(st);
+  if (relayInfo.configured && !relayInfo.relays.length) return null;
+  const relays = nostr.unionRelays(relayInfo.configured ? relayInfo.relays : [...nostr.DEFAULT_RELAYS], nostr.getRendezvousRelays(st, campaignId));
+  return relays.length ? nostr.createRelayClient({ relays }) : null;
+}
+const ringTitle = (c) => c?.title || c?.game?.name || 'this ring';
+/** Leave the ring page for Home without a hashchange (which would commit the undo toast early). */
+function goHomeQuietly() {
+  window.history.replaceState(null, '', '#/');
+  void route();
+}
+function hideRing(id) {
+  const ring = store.campaigns.find((c) => c.id === id);
+  store.saveCampaigns(store.campaigns.filter((c) => c.id !== id));
+  return ring;
+}
+function restoreRing(ring) {
+  store.saveCampaigns([...store.campaigns.filter((c) => c.id !== ring.id), ring]);
+  window.history.replaceState(null, '', `#/campaign/${encodeURIComponent(ring.id)}`);
+  void route();
+}
+
+/** A member leaves: undo for 6 s, then tell the ring and forget it here. */
+function leaveRing(campaignId) {
+  const ring = hideRing(campaignId);
+  if (!ring) return;
+  const handle = store.me?.handle || '';
+  goHomeQuietly();
+  navChrome.showToast(`You left “${ringTitle(ring)}”.`, {
+    durationMs: ringExit.LEAVE_UNDO_MS,
+    action: { label: 'Undo', onAction: () => restoreRing(ring), onCommit: () => { void commitLeave(ring, handle); } },
+  });
+}
+async function commitLeave(ring, handle) {
+  const st = globalThis.localStorage;
+  const kp = loadMemberKeypair(st, ring.id);
+  await bridge.connectFeed(ring, { webhook: null, handle, storage: st }).catch(() => {});
+  const client = nostr.hasCampaignKey(ring) && ring.nostr ? relayClientForRing(ring.id) : null;
+  if (client && kp) {
+    try {
+      const updated = ringExit.leaveRingDoc(ring, handle, kp.pubkey);
+      await nostr.publishCampaign(client, updated, { campaignEventOnly: true, handle, memberKeypair: kp, memberSigner: (u, ch) => nostr.authEvent(u, ch, kp.secret), backupClient: getBackupClient() });
+    } catch (e) { console.warn('Cabal: telling the ring you left failed.', e); }
+    finally { try { client.close(); } catch { /* ignore */ } }
+  }
+  ringExit.purgeLocal(st, ring.id);
+}
+
+/** The creator deletes the ring: "Are you sure?", then undo for 10 s, then delete it everywhere. */
+async function deleteRing(campaignId) {
+  const ring = store.campaigns.find((c) => c.id === campaignId);
+  if (!ring) return;
+  const ok = await ringExit.confirmDialog(document, {
+    title: `Delete “${ringTitle(ring)}”?`,
+    body: 'This deletes the ring for every member: its posts, plan and Discord connections. After this you have 10 seconds to undo.',
+    confirmLabel: 'Delete ring',
+  });
+  if (!ok) return;
+  hideRing(campaignId);
+  goHomeQuietly();
+  navChrome.showToast(`Deleted “${ringTitle(ring)}”.`, {
+    durationMs: ringExit.DELETE_UNDO_MS,
+    action: { label: 'Undo', onAction: () => restoreRing(ring), onCommit: () => { void commitDelete(ring); } },
+  });
+}
+async function commitDelete(ring) {
+  const st = globalThis.localStorage;
+  const handle = store.me?.handle || '';
+  await bridge.forget(ring, { storage: st });
+  const client = nostr.hasCampaignKey(ring) && ring.nostr ? relayClientForRing(ring.id) : null;
+  if (client) {
+    const kp = loadMemberKeypair(st, ring.id);
+    const memberSigner = kp ? (u, ch) => nostr.authEvent(u, ch, kp.secret) : undefined;
+    const backup = getBackupClient();
+    const now = Math.floor(Date.now() / 1000);
+    try {
+      // 1. Ask relays to erase every earlier version of the ring doc (campaign key).
+      const pub = nostr.campaignPubkey(ring);
+      const delRing = await nostr.signEvent(nostr.deletionEvent({ address: nostr.campaignAddress(pub, ring.id), eventIds: [ring.nostr?.eventId], createdAt: now - 1, reason: 'Ring deleted by its creator.' }), ring.key);
+      await client.publish(delRing, { auth: memberSigner ?? ring.key });
+      await backup.publish(delRing, { auth: memberSigner ?? ring.key }).catch(() => {});
+      // 2. Erase this member's own posts (member key).
+      const mine = ringExit.myPostEventIds(ring, handle);
+      if (kp && mine.length) {
+        const delMine = await nostr.signEvent(nostr.deletionEvent({ eventIds: mine, createdAt: now - 1 }), kp.secret);
+        await client.publish(delMine, { auth: memberSigner });
+        await backup.publish(delMine, { auth: memberSigner }).catch(() => {});
+      }
+      // 3. The "deleted" marker, newer than the deletion requests, so members' Cabals see it.
+      await nostr.publishCampaign(client, ringExit.tombstone(ring, handle), { campaignEventOnly: true, handle, memberKeypair: kp, memberSigner, backupClient: backup, backup: 'now' });
+    } catch (e) { console.warn('Cabal: deleting the ring on the relay failed.', e); }
+    finally { try { client.close(); } catch { /* ignore */ } }
+  }
+  ringExit.purgeLocal(st, ring.id);
+}
+
+/** After a sync: rings their creator deleted leave this browser too (and our own posts are erased). */
+function purgeDeletedRings() {
+  const gone = ringExit.deletedRings(store.campaigns);
+  if (!gone.length) return 0;
+  const st = globalThis.localStorage;
+  const handle = store.me?.handle || '';
+  store.saveCampaigns(store.campaigns.filter((c) => !c.deleted));
+  for (const ring of gone) {
+    const kp = loadMemberKeypair(st, ring.id);
+    const mine = ringExit.myPostEventIds(ring, handle);
+    if (kp && mine.length) {
+      const client = relayClientForRing(ring.id);
+      if (client) {
+        void (async () => {
+          try {
+            const ev = await nostr.signEvent(nostr.deletionEvent({ eventIds: mine }), kp.secret);
+            await client.publish(ev, { auth: (u, ch) => nostr.authEvent(u, ch, kp.secret) });
+          } catch { /* best effort */ } finally { try { client.close(); } catch { /* ignore */ } }
+        })();
+      }
+    }
+    ringExit.purgeLocal(st, ring.id);
+    navChrome.showToast(`“${ringTitle(ring)}” was deleted by its creator.`, { durationMs: 5000 });
+  }
+  return gone.length;
+}
+
 /** Upload a ring's latest state (posts included) to its relays. Best effort; quiet on failure. */
 async function uploadRing(campaignId) {
   const st = globalThis.localStorage;
@@ -381,6 +508,7 @@ function renderSyncPanel(campaign, { notice } = {}) {
     },
     onMerged: (list) => {
       store.saveCampaigns(mergeSyncedIntoStore(store.campaigns, list, original));
+      if (purgeDeletedRings() && !store.campaigns.some((c) => c.id === campaignId)) { goHomeQuietly(); return; }
       // Re-render the page only ({ sync: false }) so the panel keeps its
       // "Synced. N updates merged." message.
       if (view) renderCampaign(view, campaignId, { sync: false });
@@ -429,6 +557,8 @@ function renderCampaign(view, id, opts = {}) {
       campaign,
       // Dec 5: a member added a post. Upload the ring so others can see it,
       // then announce it in the ring's chats (bridge; quiet if not connected).
+      onLeaveRing: (id) => leaveRing(id),
+      onDeleteRing: (id) => { void deleteRing(id); },
       onPostAdded: async ({ campaignId, post, showcase }) => {
         await uploadRing(campaignId);
         const fresh = store.campaigns.find((c) => c.id === campaignId);
@@ -822,7 +952,7 @@ function renderSettings(view) {
       getCampaigns: () => store.campaigns,
       me: store.me,
       backupClient: getBackupClient(),
-      onMerged: (list) => store.saveCampaigns(mergeSyncedIntoStore(store.campaigns, list, null)),
+      onMerged: (list) => { store.saveCampaigns(mergeSyncedIntoStore(store.campaigns, list, null)); purgeDeletedRings(); },
     }),
   });
 }
@@ -873,6 +1003,10 @@ async function route() {
       const client = nostr.createRelayClient({ relays });
       const merged = await nostr.syncCampaign(client, store.campaigns, frag.campaignId, frag.pubkey, frag.key ? { auth: frag.key } : {});
       let campaign = merged.campaigns.find((c) => c.id === frag.campaignId);
+      if (campaign?.deleted) {
+        view.innerHTML = '<p class="empty-state">This ring was deleted by its creator. Ask them for a link to their new ring.</p>';
+        return;
+      }
       if (!campaign) {
         view.innerHTML = '<p class="form-error">Cabal cannot get this ring from the relay. Check your connection and try again. If it still fails, ask the person who invited you to open the ring once, then send the link again.</p>';
         const holder = document.createElement('div');
@@ -1039,6 +1173,7 @@ async function backgroundSyncAll() {
   }
   if (applied > 0) {
     store.saveCampaigns(mergeSyncedIntoStore(store.campaigns, list, null));
+    purgeDeletedRings();
     // Show the new posts on the open ring page, unless the person is typing.
     const p = parseHash(window.location.hash);
     const view = document.querySelector('#view');

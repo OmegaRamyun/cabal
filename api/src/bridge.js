@@ -266,6 +266,17 @@ export async function handleNotify(body, env, { now = Date.now(), fetchImpl = fe
   return json({ sent });
 }
 
+/** POST /bridge/forget — the ring was deleted: drop its settings, pings and #webring channels. Creator only. */
+export async function handleForget(body, env, { now = Date.now() } = {}) {
+  const c = await verifyRequest(body?.event, "forget", Math.floor(now / 1000));
+  if (!c || !HEX64.test(c.ring ?? "")) return err("That request isn't signed correctly.", 401);
+  const cfg = await loadRing(env.BRIDGE, c.ring);
+  if (!cfg) return json({ forgotten: false });
+  if (cfg.admin !== body.event.pubkey) return err("Only the ring's creator can do that.", 403);
+  await env.BRIDGE.delete(ringKey(c.ring));
+  return json({ forgotten: true });
+}
+
 /** Route /bridge/*. Returns null when the path isn't ours. */
 export async function routeBridge(request, env, opts = {}) {
   const { pathname } = new URL(request.url);
@@ -278,5 +289,6 @@ export async function routeBridge(request, env, opts = {}) {
   if (pathname === "/bridge/setup") return handleSetup(body, env, opts);
   if (pathname === "/bridge/feed") return handleFeed(body, env, opts);
   if (pathname === "/bridge/notify") return handleNotify(body, env, opts);
+  if (pathname === "/bridge/forget") return handleForget(body, env, opts);
   return err("Not found", 404);
 }

@@ -147,3 +147,13 @@ test("a share link can't break out of the masked link", () => {
   assert.doesNotMatch(m.feed.content.split("\n")[0], /a>b|\(c\)/);
 });
 
+
+test("forget: only the creator can drop a deleted ring's settings", async () => {
+  const env = { BRIDGE: kvMem() };
+  await connected(env);
+  const byJo = await B.handleForget({ event: await signed(jo.sk, "forget", { ring: ring.pk }) }, env, { now: NOW });
+  assert.equal(byJo.status, 403);
+  const ok = await (await B.handleForget({ event: await signed(admin.sk, "forget", { ring: ring.pk }) }, env, { now: NOW })).json();
+  assert.equal(ok.forgotten, true);
+  assert.equal(env.BRIDGE.m.has(`ring:${ring.pk}`), false);
+});

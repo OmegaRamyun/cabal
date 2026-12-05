@@ -1189,6 +1189,11 @@ export function mount(rootEl, ctx) {
             <p class="view-lede">Cabal syncs this ring through the Cabal Relay, so every member sees the same posts. It works by itself. Open the settings below only to check or change it.</p>
           </section>
         </div>
+        ${alreadyMember && !campaign.demo && !iAmRemoved ? `<section class="ring-exit" aria-label="Leave or delete this ring">
+          ${amCreator || isLocalSoloCreator
+            ? '<button type="button" class="danger-btn" data-delete-ring>Delete this ring</button><p class="muted">Deletes the ring for every member.</p>'
+            : '<button type="button" class="btn-sm" data-leave-ring>Leave this ring</button><p class="muted">You can rejoin with the invite link.</p>'}
+        </section>` : ''}
       </section>`;
 
     // Wire tab switching
@@ -1315,6 +1320,8 @@ export function mount(rootEl, ctx) {
         }
       });
     }
+    rootEl.querySelector('[data-leave-ring]')?.addEventListener('click', () => ctx?.onLeaveRing?.(campaign.id));
+    rootEl.querySelector('[data-delete-ring]')?.addEventListener('click', () => ctx?.onDeleteRing?.(campaign.id));
     const chatSlot = rootEl.querySelector('[data-ring-chat]');
     if (chatSlot) {
       void bridge.mountRingSection(chatSlot, {

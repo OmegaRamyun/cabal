@@ -78,6 +78,18 @@ export async function connectFeed(campaign, { webhook, label = "#webring", handl
   return call("/bridge/feed", { event }, { fetchImpl });
 }
 
+/** The ring was deleted: ask the Worker to forget it (creator only). Quiet on failure. */
+export async function forget(campaign, { storage = globalThis.localStorage, fetchImpl } = {}) {
+  try {
+    if (!apiOn() || !hasCampaignKey(campaign)) return false;
+    const admin = ensureMemberKeypair(storage, campaign.id);
+    const event = await request(admin.secret, "forget", { ring: campaignPubkey(campaign) });
+    return (await call("/bridge/forget", { event }, { fetchImpl })).forgotten === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Announce a post the person just added. Never throws: a failed notice must not break posting. */
 export async function notify(campaign, post, { showcase = false, storage = globalThis.localStorage, fetchImpl } = {}) {
   try {
