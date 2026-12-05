@@ -6,6 +6,6 @@ compatibility_date = "2026-11-01"
 # Discord ring pings + #webring feeds: ring settings and webhook links.
 #   npx wrangler kv namespace create BRIDGE -c wrangler.toml
 # then paste the id below and uncomment.
-# [[kv_namespaces]]
-# binding = "BRIDGE"
-# id = "PASTE_ID_HERE"
+[[kv_namespaces]]
+binding = "BRIDGE"
+id = "de779da8e5464f8db01c78d5764341ad"
