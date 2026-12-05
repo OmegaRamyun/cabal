@@ -93,6 +93,25 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --cabal-toast-action: #ffd27a;
+  /* Material 3 surfaces + shapes (Dec 5, Map first): tonal containers,
+   * outlines, a "selected" tonal fill, and the M3 corner scale. */
+  --cabal-container-low: #110d0b;
+  --cabal-container: #1a1411;
+  --cabal-container-high: #241c17;
+  --cabal-outline: #6a5948;
+  --cabal-outline-variant: #33281f;
+  --cabal-secondary-container: #4a2a19;
+  --cabal-on-secondary-container: #ffdcc8;
+  --cabal-node-ring: #3b2317;
+  --cabal-node-format: #3a2f14;
+  --cabal-map-dot: rgba(245, 234, 217, 0.08);
+  --cabal-elev-2: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 6px 2px rgba(0, 0, 0, 0.25);
+  --cabal-shape-sm: 8px;
+  --cabal-shape-md: 12px;
+  --cabal-shape-lg: 16px;
+  --cabal-shape-xl: 28px;
+  --cabal-shape-full: 999px;
+  --cabal-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --cabal-node-ring-0: #342015;
   --cabal-node-ring-1: #1c130e;
   --cabal-node-ring-2: #120d0a;
@@ -282,6 +301,17 @@
   --cabal-skeleton: rgba(60, 40, 20, 0.06);
   --cabal-skeleton-shine: rgba(60, 40, 20, 0.11);
   --cabal-toast-action: #b23f14;
+  --cabal-container-low: #fbf6ee;
+  --cabal-container: #f3eadd;
+  --cabal-container-high: #ece0cf;
+  --cabal-outline: #8a7a66;
+  --cabal-outline-variant: #dccfbd;
+  --cabal-secondary-container: #f6d6c3;
+  --cabal-on-secondary-container: #3d1a08;
+  --cabal-node-ring: #f8dccb;
+  --cabal-node-format: #f2e3b8;
+  --cabal-map-dot: rgba(60, 40, 20, 0.12);
+  --cabal-elev-2: 0 1px 2px rgba(60, 40, 20, 0.18), 0 2px 6px 2px rgba(60, 40, 20, 0.1);
   --cabal-node-ring-0: #fff4e8;
   --cabal-node-ring-1: #f6e2cf;
   --cabal-node-ring-2: #eed3bb;
@@ -4005,5 +4035,222 @@ summary:active::before {
   background: var(--cabal-ember-deep);
   border-color: var(--cabal-ember-deep);
   color: var(--cabal-on-ember);
+}
+
+/* ============================================================================
+ * Discover Map, Material 3 (Dec 5). Tonal containers instead of hairlines,
+ * filter chips with a check, pill buttons, a floating zoom FAB group, flat
+ * tonal nodes with an M3 state-layer halo, rounded list rows, 28px sheet.
+ * ============================================================================ */
+.node-toolbar { gap: 0.75rem 1rem; }
+.node-view-filters {
+  display: inline-flex;
+  gap: 0.5rem;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+.node-view .node-chip,
+.node-view .node-chip:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--cabal-outline);
+  border-radius: var(--cabal-shape-sm);
+  background: transparent;
+  color: var(--cabal-bone);
+  font-weight: 500;
+  box-shadow: none;
+  transition: background-color 200ms var(--cabal-ease-emphasized), border-color 200ms var(--cabal-ease-emphasized);
+}
+.node-view .node-chip:hover { background: transparent; color: var(--cabal-bone); }
+.node-view .node-chip[aria-pressed="true"] {
+  background: var(--cabal-secondary-container);
+  border-color: transparent;
+  color: var(--cabal-on-secondary-container);
+  box-shadow: none;
+}
+.node-view .node-chip[aria-pressed="true"]::after {
+  content: "";
+  order: -1;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-left: -0.3rem;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+.node-view .node-action-start,
+.node-view .node-action-template {
+  min-height: 2.5rem;
+  padding: 0 1.25rem;
+  border-radius: var(--cabal-shape-full);
+  font-weight: 600;
+}
+.node-view .node-action-template {
+  background: var(--cabal-secondary-container);
+  border-color: transparent;
+  color: var(--cabal-on-secondary-container);
+}
+.node-view .node-action-template:hover { border-color: transparent; color: var(--cabal-on-secondary-container); }
+
+.node-view .node-stage {
+  border: 0;
+  border-radius: var(--cabal-shape-xl);
+  background: var(--cabal-container-low);
+}
+.node-view .node-svg {
+  background:
+    radial-gradient(circle, var(--cabal-map-dot) 1px, transparent 1.5px) 0 0 / 22px 22px,
+    var(--cabal-container-low);
+}
+.node-view .node-edge { stroke-linecap: round; opacity: 0.6; }
+.node-view .node-edge--shares-tag { opacity: 0.45; }
+.node-view .node-edge.is-active { opacity: 1; stroke-width: 2.75; }
+.node-view .node-edge.is-dim { opacity: 0.12; }
+
+.node-view .node-item { color: var(--cabal-ember); }
+.node-view .node-item--format { color: var(--cabal-gold); }
+.node-view .node-shape { filter: none; stroke-linejoin: round; transition: stroke-width 200ms var(--cabal-ease-emphasized); }
+.node-view .node-shape--ring { fill: var(--cabal-node-ring); }
+.node-view .node-shape--format { fill: var(--cabal-node-format); }
+/* M3 state layer: the halo is a soft disc in the node's own colour. */
+.node-view .node-halo {
+  fill: currentColor;
+  opacity: 0;
+  transition: opacity 200ms var(--cabal-ease-emphasized);
+}
+.node-view .node-item:hover .node-halo { opacity: 0.1; }
+.node-view .node-item:focus-visible .node-halo { opacity: 0.16; }
+.node-view .node-item.is-selected .node-halo { opacity: 0.2; }
+.node-view .node-item.is-selected .node-shape {
+  stroke: currentColor;
+  stroke-width: 3.25;
+  filter: none;
+}
+.node-view .node-item:focus-visible .node-shape { stroke: var(--cabal-focus); }
+.node-view .node-label { stroke: var(--cabal-container-low); }
+
+.node-view .node-tools {
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  top: 0.75rem;
+  right: 0.75rem;
+  border: 0;
+  border-radius: var(--cabal-shape-lg);
+  background: var(--cabal-container-high);
+  box-shadow: var(--cabal-elev-2);
+}
+.node-view .node-tool-btn,
+.node-view .node-tool-btn:last-child {
+  width: 2.5rem;
+  height: 2.5rem;
+  min-height: 2.5rem;
+  border: 0;
+  border-radius: var(--cabal-shape-full);
+  color: var(--cabal-bone);
+  background: transparent;
+}
+.node-view .node-tool-btn:hover { background: transparent; color: var(--cabal-bone-bright); }
+.node-view .node-tool-btn svg { width: 1.25rem; height: 1.25rem; }
+
+.node-view .node-stage-footer {
+  border-top: 0;
+  background: transparent;
+  padding: 0.75rem 1rem 1rem;
+}
+.node-view .node-legend-chip {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--cabal-outline-variant);
+  border-radius: var(--cabal-shape-sm);
+  background: var(--cabal-container);
+  color: var(--cabal-bone-dim);
+}
+.node-view .node-legend-swatch--ring { background: var(--cabal-node-ring); }
+.node-view .node-legend-swatch--format { background: var(--cabal-node-format); border-radius: 3px; }
+.node-view .node-usage-status { border: 0; background: var(--cabal-container-high); }
+
+aside.node-panel {
+  border: 0;
+  border-radius: var(--cabal-shape-xl);
+  background: var(--cabal-container);
+  padding: 1.25rem;
+}
+aside.node-panel .node-panel-stat {
+  border: 0;
+  border-radius: var(--cabal-shape-lg);
+  background: var(--cabal-container-high);
+  padding: 0.75rem;
+}
+aside.node-panel .node-panel-stat strong {
+  font-family: var(--cabal-display);
+  font-variation-settings: var(--cabal-display-axes);
+  font-size: 1.6rem;
+  font-weight: 560;
+  color: var(--cabal-bone-bright);
+}
+aside.node-panel .node-panel-conn-btn {
+  min-height: 3.5rem;
+  align-items: center;
+  padding: 0.6rem 1rem;
+  border: 0;
+  border-radius: var(--cabal-shape-sm);
+  background: var(--cabal-container-high);
+}
+aside.node-panel .node-panel-quicklist,
+aside.node-panel .node-panel-connections { gap: 2px; }
+aside.node-panel .node-panel-quicklist > li:first-child .node-panel-conn-btn,
+aside.node-panel .node-panel-connections > li:first-child .node-panel-conn-btn { border-top-left-radius: var(--cabal-shape-lg); border-top-right-radius: var(--cabal-shape-lg); }
+aside.node-panel .node-panel-quicklist > li:last-child .node-panel-conn-btn,
+aside.node-panel .node-panel-connections > li:last-child .node-panel-conn-btn { border-bottom-left-radius: var(--cabal-shape-lg); border-bottom-right-radius: var(--cabal-shape-lg); }
+aside.node-panel .node-panel-close {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: var(--cabal-shape-full);
+}
+aside.node-panel .node-panel-close:hover,
+aside.node-panel .node-panel-close:focus-visible { background: transparent; border-color: transparent; }
+.node-view .node-empty { border: 0; border-radius: var(--cabal-shape-xl); background: var(--cabal-container); }
+@media (max-width: 899px) {
+  aside.node-panel {
+    border-radius: var(--cabal-shape-xl) var(--cabal-shape-xl) 0 0;
+    background: var(--cabal-container);
+  }
+  .node-sheet-handle { width: 32px; background: var(--cabal-outline); }
+  .node-view .node-stage { border-radius: var(--cabal-shape-lg); }
+}
+aside.node-panel .node-panel-open {
+  min-height: 2.75rem;
+  border-radius: var(--cabal-shape-full);
+}
+/* List / Map: an M3 segmented button (pill, check on the selected side). */
+.discover-toggle {
+  border-color: var(--cabal-outline);
+  border-radius: var(--cabal-shape-full);
+}
+.discover-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  padding: 0 1.1rem;
+}
+.discover-toggle-btn + .discover-toggle-btn { border-left: 1px solid var(--cabal-outline); }
+.discover-toggle-btn[aria-pressed="true"] {
+  background: var(--cabal-secondary-container);
+  color: var(--cabal-on-secondary-container);
+}
+.discover-toggle-btn[aria-pressed="true"]::after {
+  content: "";
+  order: -1;
+  width: 1.1rem;
+  height: 1.1rem;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'/%3E%3C/svg%3E") no-repeat center / contain;
 }
 
