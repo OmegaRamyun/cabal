@@ -125,6 +125,11 @@ const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
 /** Ring page → "Discord". Everyone: their own #webring channel. Creator: also the ring ping channel. */
 export async function mountRingSection(rootEl, { campaign, isCreator, handle = "", storage = globalThis.localStorage, toast = () => {} } = {}) {
   if (!apiOn() || !rootEl) return;
+  if (campaign?.demo) {
+    rootEl.hidden = false;
+    rootEl.innerHTML = '<h3 class="section-eyebrow">Discord</h3><p class="muted">In a real ring, connect your server\'s #webring channel here. Showcase posts then appear in it.</p>';
+    return;
+  }
   if (isCreator) await syncMembersIfChanged(campaign, { storage });
   let st = await status(campaign, { storage });
   const render = (note = "") => {
@@ -134,7 +139,7 @@ export async function mountRingSection(rootEl, { campaign, isCreator, handle = "
       <h3 class="section-eyebrow">Discord</h3>
       <div class="bridge-block">
         <h4>Your #webring channel</h4>
-        <p class="explainer">Show this ring's games to your own community. Posts marked Showcase appear in your server's #webring channel as the post itself, from every member's game.</p>
+        <p class="muted">Show this ring's posts in your own Discord server.</p>
         ${st?.feeds ? `<p class="muted">${st.feeds === 1 ? "1 server in this ring shows" : `${st.feeds} servers in this ring show`} its posts.</p>` : ""}
         ${!ready ? '<p class="muted">Waiting for the ring\'s creator to open this ring once.</p>' : `
         <form class="cabal-form" data-bridge-feed>
@@ -152,7 +157,7 @@ export async function mountRingSection(rootEl, { campaign, isCreator, handle = "
       ${isCreator && ready ? `
       <div class="bridge-block">
         <h4>Ring pings</h4>
-        <p class="explainer">A private channel for this ring's developers. Every new post pings it, so members can share it in their own words.</p>
+        <p class="muted">A private channel that pings the ring's developers about each new post.</p>
         <p class="muted">${st?.ping ? "On." : "Off."}</p>
         <form class="cabal-form" data-bridge-ping>
           <label>Channel webhook <input type="password" name="hook" autocomplete="off" spellcheck="false" placeholder="${st?.ping ? "Connected. Paste a new link to replace it." : "https://discord.com/api/webhooks/…"}"></label>

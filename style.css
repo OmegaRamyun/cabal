@@ -4307,3 +4307,12 @@ button.danger-btn {
 .cabal-dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
 /* Keep toasts above the sticky "Start a ring" bar. */
 body.has-ringless-cta .cabal-toast { bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+
+/* ---- Share row (Dec 5: replaces the in-Cabal composer) ---- */
+.share-row { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; }
+.share-acts, .share-done { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.share-act { border-radius: var(--cabal-shape-full); }
+.share-hint { font-size: 0.82rem; }
+.share-ideas { margin: 0; padding-left: 1.2rem; color: var(--cabal-bone-dim); }
+.add-post-more summary { cursor: pointer; color: var(--cabal-muted); font-size: 0.9rem; }
+.ks-chip { margin: 0.25rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }

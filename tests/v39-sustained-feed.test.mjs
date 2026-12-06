@@ -6,15 +6,6 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 
-import {
-  isComposerPlatform,
-  targetPost,
-  composerDraftId,
-  comparisonTexts,
-  scoreDraft,
-  intentUrl,
-  mount as mountComposer,
-} from '../src/quote-composer.mjs';
 
 import {
   ENSCRYPTION_MAX_LENGTH,
@@ -214,93 +205,6 @@ describe('V39 checklist (per-post)', () => {
 });
 
 // --- Section 8: Composer (two-tier, target-post scoped) ---
-
-describe('V39 composer (two-tier + per-post)', () => {
-  test('isComposerPlatform is true only for x and bluesky', () => {
-    assert.equal(isComposerPlatform('x'), true);
-    assert.equal(isComposerPlatform('bluesky'), true);
-    for (const p of ['reddit', 'instagram', 'tiktok', 'youtube', 'threads', 'other', '']) {
-      assert.equal(isComposerPlatform(p), false, `expected ${p} to not use composer`);
-    }
-  });
-
-  test('targetPost defaults to posts[0] and respects explicit post', () => {
-    const c = makeCampaign({ posts: [POST_X_FOUNDING, POST_X_SECOND] });
-    assert.equal(targetPost(c).id, POST_X_FOUNDING.id);
-    assert.equal(targetPost(c, POST_X_SECOND).id, POST_X_SECOND.id);
-  });
-
-  test('composerDraftId uses <campaignId>:<postId>', () => {
-    assert.equal(
-      composerDraftId('cmp_toon0001', 'pst_dddd4444'),
-      'cmp_toon0001:pst_dddd4444',
-    );
-  });
-
-  test('comparisonTexts scopes strictly to target post text + other members quoteText on THAT post', () => {
-    const c = makeCampaign({ posts: [POST_X_FOUNDING, POST_X_SECOND] });
-    const textsForSecond = comparisonTexts(c, { handle: '@mossplays' }, POST_X_SECOND);
-    assert.deepEqual(textsForSecond, [
-      POST_X_SECOND.text,
-      POST_X_SECOND.assists[0].quoteText,
-    ]);
-    // Must NOT include texts or quoteTexts from POST_X_FOUNDING.
-    assert.ok(!textsForSecond.includes(POST_X_FOUNDING.text));
-    assert.ok(!textsForSecond.includes(POST_X_FOUNDING.assists[0].quoteText));
-
-    // Excludes me (case-insensitive).
-    const textsForWren = comparisonTexts(c, { handle: '@TOONSOULS' }, POST_X_SECOND);
-    assert.deepEqual(textsForWren, [POST_X_SECOND.text]);
-  });
-
-  test('scoreDraft warns on near-copy of target post, passes on own words', () => {
-    const c = makeCampaign({ posts: [POST_X_FOUNDING, POST_X_SECOND] });
-    const copy = POST_X_SECOND.text;
-    assert.equal(scoreDraft(copy, c, { handle: '@mossplays' }, POST_X_SECOND).verdict, 'warn');
-    assert.equal(
-      scoreDraft('Loved watching those pendulum traps smash the skeleton knight.', c, { handle: '@mossplays' }, POST_X_SECOND).verdict,
-      'pass',
-    );
-  });
-
-  test('intentUrl takes the target post and carries its URL', () => {
-    const draft = 'Those traps look wild in motion';
-    const xUrl = intentUrl('x', draft, POST_X_SECOND);
-    assert.ok(xUrl.includes(encodeURIComponent(POST_X_SECOND.url)));
-    assert.ok(!xUrl.includes(encodeURIComponent(POST_X_FOUNDING.url)));
-    const bskyUrl = intentUrl('bluesky', draft, POST_X_SECOND);
-    assert.ok(bskyUrl.includes(encodeURIComponent(POST_X_SECOND.url)));
-  });
-
-  test('mount renders for x/bluesky target post and skips non-composer platforms', () => {
-    const c = makeCampaign({ posts: [POST_X_FOUNDING, POST_REDDIT_DEVLOG, POST_X_SECOND] });
-
-    // Non-composer platform (Reddit): returns supported: false and renders nothing.
-    const redditRoot = fakeRoot();
-    const rh = mountComposer(redditRoot, { campaign: c, post: POST_REDDIT_DEVLOG, me: { handle: '@benboquest' } });
-    assert.equal(rh.supported, false);
-    assert.equal(redditRoot.children.length, 0);
-
-    // Composer platform (X, second post): attaches to POST_X_SECOND, draftId = cmp:pst, links stay enabled at warn.
-    const xRoot = fakeRoot();
-    const xh = mountComposer(xRoot, {
-      campaign: c,
-      post: POST_X_SECOND,
-      me: { handle: '@mossplays' },
-      storage: memoryStorage(),
-    });
-    assert.equal(xh.supported, true);
-    assert.equal(xh.draftId, 'cmp_toon0001:pst_dddd4444');
-    xh.textarea.value = POST_X_SECOND.text;
-    xh.textarea.dispatch('input');
-    assert.equal(xh.warning.dataset.verdict, 'warn');
-    assert.ok(xh.links.x.href.includes(encodeURIComponent(POST_X_SECOND.url)));
-    assert.equal(xh.links.x.getAttribute('aria-disabled'), null);
-    xh.destroy();
-  });
-});
-
-// --- Section 2a, 4, 9: Campaign page feed + Enscryption + URL parse ---
 
 describe('V39 campaign page (feed, Enscryption, pass-it-on, URL parse)', () => {
   test('feedPosts sorts newest first (founding post is oldest, appears last)', () => {

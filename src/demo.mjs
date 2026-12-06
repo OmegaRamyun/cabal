@@ -121,18 +121,18 @@ export function demoCampaigns(now = new Date()) {
       {
         platform: "x",
         url: "https://x.com/wrenmakesgames/status/1000000000000000001",
-        text: "Starlight Salvage is out now! I spent two years hauling scrap in a cozy little ship, and today it is yours.",
+        text: "Starlight Salvage is out now! Two years of hauling scrap in a cozy little ship.",
         author: "Wren",
       },
       { start: isoAt(base, -3), end: isoAt(base, 4) },
       [
         member("Moss", "@mossplays", "posted", "https://x.com/mossplays/status/1000000000000000002", {
           postedAt: hoursAgo(base, 2),
-          quoteText: "The salvage runs in this one are so cozy I forgot I was supposed to be working.",
+          quoteText: "Quoted it.",
         }),
         member("Pip", "@pipdraws", "posted", "https://x.com/pipdraws/status/1000000000000000003", {
           postedAt: hoursAgo(base, 5),
-          quoteText: "Played the demo twice today. The magnet upgrade is a joy.",
+          quoteText: "Reposted.",
         }),
         member("June", "@junebakes", "pending"),
         member("Rook", "@rookdev", "pending"),
@@ -147,7 +147,7 @@ export function demoCampaigns(now = new Date()) {
       {
         platform: "x",
         url: "https://x.com/wrenmakesgames/status/1000000000000000004",
-        text: "Tomorrow we show off the new salvage run at demo day. Come watch me lose a haul to a very rude asteroid.",
+        text: "Demo day tomorrow. Come watch me lose a haul to a very rude asteroid.",
         author: "Wren",
       },
       { start: isoAt(base, 1), end: isoAt(base, 8) },
@@ -164,30 +164,30 @@ export function demoCampaigns(now = new Date()) {
       {
         platform: "x",
         url: "https://x.com/wrenmakesgames/status/1000000000000000005",
-        text: "Starlight Salvage is in Steam Next Fest! The demo is live all week. Bring a friend, bring a magnet.",
+        text: "Starlight Salvage is in Steam Next Fest! Demo live all week.",
         author: "Wren",
       },
       { start: isoAt(base, -2), end: isoAt(base, 5) },
       [
         member("Moss", "@mossplays", "posted", "https://x.com/mossplays/status/1000000000000000006", {
           postedAt: hoursAgo(base, 26),
-          quoteText: "Starlight Salvage is in Next Fest and the demo is genuinely great, go play it.",
+          quoteText: "Quoted it. Put it in our #webring.",
         }),
         member("Pip", "@pipdraws", "posted", "https://x.com/pipdraws/status/1000000000000000007", {
           postedAt: hoursAgo(base, 8),
-          quoteText: "The cozy space game you have been waiting for. The demo is live all week.",
+          quoteText: "Reposted.",
         }),
         member("June", "@junebakes", "posted", "https://x.com/junebakes/status/1000000000000000008", {
           postedAt: hoursAgo(base, 5),
-          quoteText: "I keep coming back to the salvage runs. The ship feels like home.",
+          quoteText: "Quoted it.",
         }),
         member("Rook", "@rookdev", "posted", "https://x.com/rookdev/status/1000000000000000009", {
           postedAt: hoursAgo(base, 3),
-          quoteText: "Fest demo is up. Bring a friend, bring a magnet.",
+          quoteText: "Reposted.",
         }),
         member("Sable", "@sablepixels", "posted", "https://x.com/sablepixels/status/1000000000000000010", {
           postedAt: hoursAgo(base, 2),
-          quoteText: "This demo understands cozy. Played it twice and I am going back.",
+          quoteText: "Quoted it.",
         }),
         member("Fern", "@fernfolk", "pending"),
       ],
@@ -198,7 +198,7 @@ export function demoCampaigns(now = new Date()) {
           author: "Wren",
           platform: "reddit",
           url: "https://www.reddit.com/r/IndieGaming/comments/1demo001/starlight_salvage_next_fest_devlog/",
-          text: "Next Fest devlog: what we cut from the demo and why the magnet stayed.",
+          text: "Devlog: what we cut from the demo.",
           kind: "devlog",
           createdAt: hoursAgo(base, 10),
           assists: [
@@ -207,7 +207,7 @@ export function demoCampaigns(now = new Date()) {
               status: "contributed",
               contributedAt: hoursAgo(base, 6),
               url: "https://x.com/pipdraws/status/1000000000000000011",
-              note: "Upvoted. Shared it to #Ring.",
+              note: "Upvoted.",
             },
           ],
         },

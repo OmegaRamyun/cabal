@@ -14,7 +14,8 @@ import * as kickstarter from './kickstarter.mjs';
 import * as planner from './planner.mjs';
 import * as bridge from './bridge.mjs';
 import { ringSummary, resolveStore } from './home.mjs';
-import * as quoteComposer from './quote-composer.mjs';
+import * as shareActions from './share-actions.mjs';
+import * as ai from './ai.mjs';
 import * as nostrModel from './nostr.mjs';
 import { NAV_ICONS, showToast } from './nav.mjs';
 import {
@@ -206,7 +207,7 @@ export function assistReceiptText(assist) {
 
 /** Link label for a contribution URL: "View quote" for x/bluesky, "View share" otherwise. */
 export function assistLinkLabel(platform) {
-  return quoteComposer.isComposerPlatform(platform) ? 'View quote' : 'View share';
+  return platform === 'x' || platform === 'bluesky' ? 'View quote' : 'View share';
 }
 
 /** Find a member's assist on a post (case-insensitive handle match), or null. */
@@ -338,6 +339,23 @@ export function addPostToCampaign(campaign, postInput) {
 }
 
 /** Record/upsert an assist on a post (spec section 3b). */
+/** The platform's own empty composer for a planned post (a human writes and posts there). */
+export function planWriteUrl(platform) {
+  return ({ x: 'https://x.com/intent/post', bluesky: 'https://bsky.app/intent/compose', threads: 'https://www.threads.net/intent/post', reddit: 'https://www.reddit.com/submit' })[platform] ?? null;
+}
+
+/** Set (or clear) the link on this member's existing share of a post, keeping its numbers. */
+export function withAssistUrl(campaign, postId, handle, url) {
+  const next = clone(campaign);
+  const me = handleKey(handle);
+  const post = (next.posts || []).find((p) => p.id === postId);
+  const a = post?.assists?.find((x) => handleKey(x?.handle) === me);
+  if (!a) return next;
+  const u = String(url || '').trim();
+  if (/^https?:\/\//i.test(u)) a.url = u; else delete a.url;
+  return next;
+}
+
 export function markPostContributed(campaign, postId, handle, details = {}) {
   if (typeof campaignModel.markContributed === 'function') {
     return campaignModel.markContributed(campaign, postId, handle, details);
@@ -669,40 +687,27 @@ function renderCommentsHtml(post) {
 
 function renderPostActionHtml(post, alreadyMember, me) {
   if (!alreadyMember) return '';
+  const isOwn = me.handle && handleKey(post.author) === handleKey(me.handle);
+  if (isOwn) {
+    return `<div class="share-row"><div class="share-acts"><button type="button" class="btn-sm share-act" data-copy-link="${esc(post.url)}">Copy link</button></div></div>`;
+  }
   const mine = myAssistFor(post, me.handle);
   if (mine) {
     const hasUrl = typeof mine.url === 'string' && mine.url.trim().length > 0;
-    const linkLabel = assistLinkLabel(post.platform);
     const st = mine.stats || {};
     const field = (name, label) => `<label>${label}<input type="number" min="0" step="1" inputmode="numeric" name="${name}" value="${Number.isFinite(st[name]) ? st[name] : ''}"></label>`;
-    return `<p class="post-my-status">Contributed${
-      hasUrl
-        ? ` &middot; <a href="${esc(mine.url)}" target="_blank" rel="noopener noreferrer">${esc(linkLabel)}</a>`
-        : ''
-    }</p>
+    return `<p class="post-my-status">You shared this${hasUrl ? ` &middot; <a href="${esc(mine.url)}" target="_blank" rel="noopener noreferrer">${esc(assistLinkLabel(post.platform))}</a>` : ''}</p>
     <details class="assist-numbers">
-      <summary>${mine.stats ? 'Update your numbers' : 'Add your numbers'}</summary>
+      <summary>${hasUrl || mine.stats ? 'Edit your link and numbers' : 'Add your link and numbers'}</summary>
       <form class="cabal-form assist-numbers-form" data-stats-post="${esc(post.id)}">
-        <p class="explainer">Copy these from your post’s statistics on X, Threads or Reddit. The ring sees them as self-reported. Cabal counts Bluesky posts by itself.</p>
+        <label>Link to your share (optional)<input type="url" name="shareUrl" value="${esc(mine.url || '')}" placeholder="https://…" autocomplete="off"></label>
         <div class="assist-numbers-grid">${field('views', 'Views')}${field('likes', 'Likes')}${field('reposts', 'Reposts')}${field('replies', 'Replies')}</div>
-        <div class="cabal-form-footer"><button type="submit" class="btn-sm">Save numbers</button></div>
+        <p class="muted field-hint">Numbers are self-reported. Cabal counts Bluesky by itself.</p>
+        <div class="cabal-form-footer"><button type="submit" class="btn-sm">Save</button></div>
       </form>
     </details>`;
   }
-  if (quoteComposer.isComposerPlatform(post.platform)) {
-    return `<div class="post-composer" data-composer-post="${esc(post.id)}"></div>`;
-  }
-  return `<form class="post-contribute-form cabal-form" data-contribute-post="${esc(post.id)}">
-    <label>What did you do?
-      <input type="text" name="note" maxlength="${ENSCRYPTION_MAX_LENGTH}" placeholder="e.g. Upvoted, left a comment, shared to #Ring" autocomplete="off">
-    </label>
-    <label>Share link (optional)
-      <input type="text" name="url" placeholder="https://..." autocomplete="off">
-    </label>
-    <div class="cabal-form-footer">
-      <button type="submit" class="primary btn-sm">I contributed</button>
-    </div>
-  </form>`;
+  return shareActions.shareActionsHtml(post, { aiOn: ai.isOn(globalThis.localStorage) });
 }
 
 async function copyShareUrl(url, doc, pending = false) {
@@ -737,7 +742,6 @@ async function copyShareUrl(url, doc, pending = false) {
 export function mount(rootEl, ctx) {
   const store = resolveStore(ctx);
   const campaign = ctx && ctx.campaign;
-  let mountedComposers = [];
   let activeTab = normalizeRingTab(ctx?.initialTab);
   let loadedSeedFormats = Array.isArray(ctx?.formats) ? ctx.formats : cachedSeedFormats || [];
   let loadedStaticRings = Array.isArray(ctx?.rings) ? ctx.rings : cachedStaticRings || [];
@@ -772,13 +776,7 @@ export function mount(rootEl, ctx) {
     return [...byId.values()];
   }
 
-  function teardownComposers() {
-    closeTemplatePicker();
-    for (const h of mountedComposers) {
-      if (h && typeof h.destroy === 'function') h.destroy();
-    }
-    mountedComposers = [];
-  }
+
 
   function applyTab(tab) {
     activeTab = normalizeRingTab(tab);
@@ -820,7 +818,6 @@ export function mount(rootEl, ctx) {
   }
 
   function render() {
-    teardownComposers();
     if (!campaign) {
       rootEl.innerHTML =
         '<section class="campaign-page"><p class="empty-state">There is no ring here. Open a ring from an invite link or from Home.</p></section>';
@@ -883,7 +880,6 @@ export function mount(rootEl, ctx) {
           .map((post) => {
             const authorLabel = post.authorName || post.author;
             const metaLine = postMetaLine(post);
-            const showPassOn = quotable && quotable.id === post.id;
             const isOwnPost =
               me.handle && handleKey(post.author) === handleKey(me.handle);
             return `<article class="post-card feed-post" data-post-id="${esc(post.id)}" data-platform="${esc(post.platform)}">
@@ -898,17 +894,6 @@ export function mount(rootEl, ctx) {
               <p class="anchor-meta"><a href="${esc(post.url)}" target="_blank" rel="noopener noreferrer">View post</a></p>
               ${renderCommentsHtml(post)}
               ${renderPostActionHtml(post, alreadyMember, me)}
-              ${
-                showPassOn
-                  ? `<div class="ring-pass-on-bar">
-                      ${isOwnPost ? '' : `<button type="button" class="btn-sm" data-pass-on-post="${esc(post.id)}">I passed it on</button>`}
-                      <details class="pass-on-details">
-                        <summary>About passing it on</summary>
-                        <p class="ring-pass-on">${esc(PASS_IT_ON_COPY)}</p>
-                      </details>
-                    </div>`
-                  : ''
-              }
             </article>`;
           })
           .join('')
@@ -930,6 +915,10 @@ export function mount(rootEl, ctx) {
     const phase = isKs ? kickstarter.phaseFor(campaign.window) : null;
     const amCreator = !!me.handle && isCreator(campaign, me.handle);
     const toLocal = (iso) => { const d = new Date(iso || ''); return Number.isNaN(d.getTime()) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+    // One line in the header: Kickstarter phase + countdown (dates live in Settings).
+    const kickstarterChipHtml = isKs && phase.id !== 'unset'
+      ? `<p class="ks-chip"><span class="platform-chip">Kickstarter</span> <strong>${esc(phase.label)}</strong>${(() => { const c = kickstarter.countdown(campaign.window); return c ? ` · <span class="ks-countdown">${esc(c)}</span>` : ''; })()}</p>`
+      : '';
     const kickstarterHtml = isKs
       ? `<section class="ring-kickstarter" aria-label="Kickstarter campaign">
           <h3 class="section-eyebrow">Kickstarter</h3>
@@ -953,7 +942,7 @@ export function mount(rootEl, ctx) {
     const trackingHtml = myLinks.length
       ? `<section class="ring-tracking" aria-label="Your tracking links">
           <h3 class="section-eyebrow">Your tracking links</h3>
-          <p class="explainer">Use these links in your posts. They show your name in the developer’s Kickstarter and Steam statistics, so the developer can see who sent each visitor.</p>
+          <p class="muted">Use these in your posts. The developer’s stats then show who sent each visitor.</p>
           <ul class="tracking-links">${myLinks.map((l) => `<li><span class="tracking-label">${esc(l.label)}</span> <code class="tracking-url">${esc(l.url)}</code> <button type="button" class="btn-sm" data-copy-link="${esc(l.url)}">Copy</button></li>`).join('')}</ul>
         </section>`
       : '';
@@ -973,7 +962,7 @@ export function mount(rootEl, ctx) {
           <div class="plan-when"><strong>${esc(fmtWhen(slot.at))}</strong> <span class="muted">${esc(planner.whenLabel(t, nowMs))}</span> · ${esc(platformLabel(slot.platform))}</div>
           ${slot.note ? `<div class="plan-note">${esc(slot.note)}</div>` : ''}
           ${alreadyMember ? `<div class="plan-actions">
-            <button type="button" class="btn-sm" data-plan-write="${esc(slot.id)}">Write it</button>
+            ${planWriteUrl(slot.platform) ? `<a class="btn-sm" href="${esc(planWriteUrl(slot.platform))}" target="_blank" rel="noopener noreferrer">Write it</a>` : ''}
             <button type="button" class="btn-sm" data-plan-done="${esc(slot.id)}" aria-pressed="${isDone}">${isDone ? 'Posted \u2713' : 'I posted it'}</button>
             <button type="button" class="btn-sm" data-plan-remove="${esc(slot.id)}">Remove</button>
           </div>` : ''}
@@ -996,7 +985,6 @@ export function mount(rootEl, ctx) {
           </details>` : ''}
         ${suggestKs ? '<button type="button" class="btn-sm" data-plan-suggest-ks>Add suggested Kickstarter posts</button>' : ''}
         ${alreadyMember && canNotify ? '<button type="button" class="btn-sm" data-plan-notify>Turn on reminders</button>' : ''}
-        ${plan.length ? '<p class="explainer">Reminders show only while Cabal is open in a tab.</p>' : ''}
       </section>`;
     const canAdopt = canAdoptTemplate(campaign, me);
     const templateChips = runningTemplateChips(campaign, allKnownFormats(), me);
@@ -1058,18 +1046,14 @@ export function mount(rootEl, ctx) {
           </div>
         </header>
 
-        ${kickstarterHtml}
-        ${trackingHtml}
-        ${alreadyMember && bridge.isAvailable() ? '<section class="ring-chat" data-ring-chat hidden></section>' : ''}
-        ${planHtml}
-        ${templatesHtml}
+        ${kickstarterChipHtml}
 
         ${iAmRemoved ? `<p class="ring-removed-notice">${esc(REMOVED_NOTICE)}</p>` : ''}
 
         <div class="ring-tabs" role="tablist" aria-label="Ring sections">
           <button type="button" class="ring-tab" role="tab" data-ring-tab="feed" aria-selected="${activeTab === 'feed'}">Feed (${posts.length})</button>
           <button type="button" class="ring-tab" role="tab" data-ring-tab="members" aria-selected="${activeTab === 'members'}">Members (${stack.total})</button>
-          <button type="button" class="ring-tab" role="tab" data-ring-tab="sync" aria-selected="${activeTab === 'sync'}">Sync</button>
+          <button type="button" class="ring-tab" role="tab" data-ring-tab="sync" aria-selected="${activeTab === 'sync'}">Settings</button>
         </div>
 
         <div class="ring-panel" role="tabpanel" data-ring-panel="feed" ${activeTab !== 'feed' ? 'hidden' : ''}>
@@ -1079,31 +1063,33 @@ export function mount(rootEl, ctx) {
                   <summary class="btn-sm primary">Add a post</summary>
                   <form id="add-post-form" class="cabal-form">
                     <p class="form-error" id="add-post-errors" hidden></p>
-                    <label>Post URL
-                      <input type="url" name="url" required placeholder="Paste a post link (X, Bluesky, Reddit, Instagram, YouTube…)" autocomplete="off">
-                      <span class="field-hint muted">From X? Tap Share on your post, then Copy link, and paste that link here.</span>
+                    <label>Link to your post
+                      <input type="url" name="url" required placeholder="https://x.com/…/status/…" autocomplete="off">
+                      <span class="field-hint muted">On X: Share → Copy link.</span>
                     </label>
-                    <div class="cabal-form-row">
-                      <label>Platform
-                        <select name="platform">${platformOptionsHtml}</select>
+                    <label>What it says (optional)
+                      <textarea name="text" rows="2" placeholder="A line or two from the post"></textarea>
+                    </label>
+                    ${bridge.isAvailable() ? `<label class="showcase-check"><input type="checkbox" name="showcase" checked> Show in members' #webring channels</label>` : ''}
+                    <details class="add-post-more">
+                      <summary>More</summary>
+                      <div class="cabal-form-row">
+                        <label>Platform
+                          <select name="platform">${platformOptionsHtml}</select>
+                        </label>
+                        <label>Author
+                          <input type="text" name="author" required value="${esc(me.handle || '')}" placeholder="@handle" autocomplete="off">
+                        </label>
+                      </div>
+                      <label>Kind
+                        <select name="kind">
+                          <option value="other">Other</option>
+                          <option value="announcement">Announcement</option>
+                          <option value="devlog">Devlog</option>
+                          <option value="clip">Clip</option>
+                        </select>
                       </label>
-                      <label>Author
-                        <input type="text" name="author" required value="${esc(me.handle || '')}" placeholder="@handle" autocomplete="off">
-                      </label>
-                    </div>
-                    <label>Post text or context
-                      <textarea name="text" rows="2" placeholder="Post text (needed for X and Bluesky) or a short note"></textarea>
-                    </label>
-                    <label>Kind
-                      <select name="kind">
-                        <option value="other">Other</option>
-                        <option value="announcement">Announcement</option>
-                        <option value="devlog">Devlog</option>
-                        <option value="clip">Clip</option>
-                      </select>
-                    </label>
-                    ${bridge.isAvailable() ? `<label class="showcase-check"><input type="checkbox" name="showcase" checked> Showcase: show this post in members' #webring channels
-                      <span class="muted">Untick it for updates like "my post is up". Showcase posts are seen by each member's community.</span></label>` : ''}
+                    </details>
                     <div class="cabal-form-footer">
                       <button type="submit" class="primary btn-md">Add post</button>
                     </div>
@@ -1181,6 +1167,11 @@ export function mount(rootEl, ctx) {
         </div>
 
         <div class="ring-panel" role="tabpanel" data-ring-panel="sync" ${activeTab !== 'sync' ? 'hidden' : ''}>
+          ${alreadyMember && bridge.isAvailable() ? '<section class="ring-chat" data-ring-chat hidden></section>' : ''}
+          ${planHtml}
+          ${kickstarterHtml}
+          ${trackingHtml}
+          ${templatesHtml}
           <section class="ring-sync-intro">
             <div class="section-head-row">
               <h3 class="section-eyebrow">Relay sync</h3>
@@ -1274,10 +1265,7 @@ export function mount(rootEl, ctx) {
         const errEl = rootEl.querySelector('#add-post-errors');
         const errors = [];
         if (!/^https?:\/\//i.test(url)) errors.push('Enter the full post link. It starts with https://.');
-        if (!author) errors.push('Add the author’s handle.');
-        if (quoteComposer.isComposerPlatform(platform) && !text) {
-          errors.push('Add the post text. Cabal needs it for X and Bluesky posts to check that quote-posts are in members’ own words.');
-        }
+        if (!author) { errors.push('Add the author’s handle under More.'); const more = addPostForm.querySelector('.add-post-more'); if (more) more.open = true; }
         if (errors.length) {
           errEl.textContent = errors.join(' ');
           errEl.hidden = false;
@@ -1332,46 +1320,36 @@ export function mount(rootEl, ctx) {
       });
     }
 
-    // Wire inline X / Bluesky composers for unassisted composer-tier posts.
-    rootEl.querySelectorAll('[data-composer-post]').forEach((slot) => {
-      const postId = slot.dataset.composerPost;
-      const post = posts.find((p) => p.id === postId);
-      if (!post) return;
-      const handle = quoteComposer.mount(slot, {
-        campaign,
-        post,
-        me: store.me,
-        compact: true,
-        onPosted: (quoteUrl, draft) => {
-          const updated = markPostContributed(campaign, post.id, me.handle, {
-            url: quoteUrl || undefined,
-            quoteText: String(draft || '').trim() || undefined,
-          });
-          syncCampaignToStore(store, campaign, updated);
-          // V66: completing an assist unlocks the Field Journal.
-          if (typeof ctx.onAssist === 'function') ctx.onAssist({ campaignId: campaign.id, postId: post.id });
-          render();
-        },
-      });
-      mountedComposers.push(handle);
-    });
-
-    // Wire generic "I contributed" forms for non-X/Bluesky posts.
-    rootEl.querySelectorAll('[data-contribute-post]').forEach((form) => {
-      const postId = form.dataset.contributePost;
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const data = new FormData(form);
-        const note = sanitizeEnscryption(data.get('note'));
-        const url = String(data.get('url') || '').trim();
-        const updated = markPostContributed(campaign, postId, me.handle, {
-          ...(url ? { url } : {}),
-          ...(note ? { note } : {}),
-        });
+    // Dec 5: share buttons. The platform's own composer does the writing;
+    // Cabal records "I shared it" (with Undo) and offers optional AI questions.
+    rootEl.querySelectorAll('[data-shared]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const postId = btn.dataset.shared;
+        const before = clone(campaign);
+        const updated = markPostContributed(campaign, postId, me.handle, { note: 'Shared' });
         syncCampaignToStore(store, campaign, updated);
-        // V66: completing an assist unlocks the Field Journal.
         if (typeof ctx.onAssist === 'function') ctx.onAssist({ campaignId: campaign.id, postId });
         render();
+        void ctx?.onRingChanged?.(campaign.id);
+        showToast('Marked as shared.', { doc: rootEl.ownerDocument, action: { label: 'Undo', onAction: () => { syncCampaignToStore(store, campaign, before); render(); } } });
+      });
+    });
+    rootEl.querySelectorAll('[data-share-ideas]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const row = btn.closest('[data-share-post]');
+        const post = posts.find((p) => p.id === row?.dataset.sharePost);
+        const out = row?.querySelector('[data-share-ideas-out]');
+        if (!post || !out) return;
+        btn.disabled = true; btn.classList.add('is-working');
+        try {
+          const qs = await ai.ideaQuestions(campaign, post);
+          out.innerHTML = qs.map((q) => `<li>${esc(q)}</li>`).join('');
+          out.hidden = false;
+        } catch (err) {
+          showToast(err?.message || 'The AI helper did not answer. Try again.', { doc: rootEl.ownerDocument });
+        } finally {
+          btn.disabled = false; btn.classList.remove('is-working');
+        }
       });
     });
 
@@ -1414,9 +1392,7 @@ export function mount(rootEl, ctx) {
       planner.setDone(globalThis.localStorage, campaign.id, btn.dataset.planDone, !was);
       render();
     }));
-    rootEl.querySelectorAll('[data-plan-write]').forEach((btn) => btn.addEventListener('click', () => {
-      if (typeof ctx?.navigate === 'function') ctx.navigate('composer', { campaignId: campaign.id });
-    }));
+
     rootEl.querySelector('[data-plan-notify]')?.addEventListener('click', async () => {
       try { await globalThis.Notification.requestPermission(); } catch { /* unsupported */ }
       render();
@@ -1452,25 +1428,16 @@ export function mount(rootEl, ctx) {
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         const data = Object.fromEntries(new FormData(form));
-        const updated = engagement.withAssistStats(campaign, form.dataset.statsPost, me.handle, data);
+        let updated = engagement.withAssistStats(campaign, form.dataset.statsPost, me.handle, data);
+        updated = withAssistUrl(updated, form.dataset.statsPost, me.handle, data.shareUrl);
         syncCampaignToStore(store, campaign, updated);
-        showToast('Numbers saved. To send them to the ring, open Sync and tap Upload my ring.', { doc: rootEl.ownerDocument });
+        showToast('Saved.', { doc: rootEl.ownerDocument });
+        void ctx?.onRingChanged?.(campaign.id);
         render();
       });
     });
     // V80i: measured Bluesky numbers (free public API), then the ring total.
     fillEngagement();
-
-    // "I passed it on" — self-reported receipt for the pass-it-on milestone.
-    rootEl.querySelectorAll('[data-pass-on-post]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (typeof ctx.onPassOn === 'function') {
-          ctx.onPassOn({ campaignId: campaign.id, postId: btn.dataset.passOnPost });
-        }
-        btn.disabled = true;
-        btn.textContent = 'Saved. Thank you for sharing.';
-      });
-    });
 
     // Creator-only Remove: Material-style undo instead of a confirm dialog.
     // The member leaves at once on this screen; the change goes to the relay

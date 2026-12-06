@@ -68,39 +68,37 @@ export const INTRO_PAGES = [
       {
         heading: "1. Start or join a ring",
         paragraphs: [
-          "Tell Cabal about your game: its name, its tags and its store page. Then start a ring, or open an invite link and join a ring with one tap. You do not need to sign up.",
+          "Name your game, then start a ring or open an invite link. No sign-up.",
         ],
       },
       {
-        heading: "2. Add posts as you make them",
+        heading: "2. Add your posts",
         paragraphs: [
-          "When you post about your game, add the post to the ring. It can be from any platform. Paste the link. Cabal tries to find the platform and the author from the link. If it cannot, type them yourself.",
+          "Posted about your game? Paste the link into the ring. Tick Showcase to put it in members' #webring channels on Discord.",
         ],
       },
       {
-        heading: "3. Help with your ringmates' new posts",
+        heading: "3. Share your ringmates' posts",
         paragraphs: [
-          "When a ringmate adds a post, help it reach more people. On X and Bluesky, Cabal opens a quote-post with their post attached. You write your own words. Cabal warns you if your text is too close to someone else's, but it never stops you. On other platforms, share the post in your own way, then tap I posted it.",
-          "Then leave an Enscryption: one line, in your own words, that says what you did. For example: \"Liked. Reposted. Commented. Shared to #Ring.\" These lines show under each post. They are a record, not a score. Nobody counts them.",
+          "Each post has share buttons. Quote or Repost opens X or Bluesky with the post attached. You write your own words and tap Post there. Then tap I shared it.",
         ],
       },
       {
         heading: "4. Pass it on",
         paragraphs: [
-          "A post reaches more people when a real reader shares it. If you like a ringmate's post, share its link with a line of your own. Put it in your own #Ring channel, or in a Discord or community channel where your people actually are.",
-          "Share only what you really like. No one counts it, and no one owes it.",
+          "Like a post? Put its link in your #Ring channel, or anywhere where your people actually are. Share only what you like. No one counts it.",
         ],
       },
       {
         heading: "5. Keep the ring warm",
         paragraphs: [
-          "Then it starts again. There is no deadline. A quiet ring is resting, not dead. The next post wakes it up.",
+          "No deadline. A quiet ring is resting. The next post wakes it up.",
         ],
       },
       {
         heading: "Finding other rings",
         paragraphs: [
-          "A ring shows in Discover when it has a real game page and at least two developers. Tags help similar games find each other. A ring with no real members stays hidden.",
+          "A ring shows in Discover when it has a real game page and two or more developers. Tags help similar games find each other.",
         ],
       },
     ],

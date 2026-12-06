@@ -10,9 +10,6 @@ import assert from 'node:assert/strict';
 import {
   validateJoin, joinRing, renderInviteCard, NAME_REQUIRED_COPY,
 } from '../src/invite-landing.mjs';
-import {
-  confirmPosted, postedStep, mount, NOTHING_RECORDED_COPY, POSTED_RECORDED_COPY,
-} from '../src/quote-composer.mjs';
 import { buildMergedCreation } from '../src/home.mjs';
 
 const ring = () => ({
@@ -111,114 +108,6 @@ test('invite Join with a name still works (handle derived)', () => {
   assert.equal(res.member.name, 'Bob Ross');
   assert.equal(res.member.handle, '@bobross');
   assert.equal(res.campaign.members.length, 2);
-});
-
-// --- 2. Quote composer: inline URL, no prompt, visible feedback ---
-
-test('postedStep: empty draft records nothing; draft + URL records quote + URL', () => {
-  assert.deepEqual(postedStep({ draft: '  ', quoteUrl: 'https://x.com/me/status/1' }), {
-    recorded: false, quoteUrl: '', message: NOTHING_RECORDED_COPY,
-  });
-  assert.deepEqual(postedStep({ draft: OWN_WORDS, quoteUrl: '  https://x.com/me/status/7  ' }), {
-    recorded: true, quoteUrl: 'https://x.com/me/status/7', message: POSTED_RECORDED_COPY,
-  });
-  // URL stays optional: blank URL still records.
-  const noUrl = postedStep({ draft: OWN_WORDS, quoteUrl: '' });
-  assert.equal(noUrl.recorded, true);
-  assert.equal(noUrl.quoteUrl, '');
-});
-
-test('confirmPosted pure function keeps its cancel behaviour', () => {
-  const seen = [];
-  assert.deepEqual(confirmPosted({ prompt: () => null, onPosted: (u) => seen.push(u) }), {
-    posted: false, quoteUrl: null,
-  });
-  assert.deepEqual(seen, []);
-});
-
-test('mount: empty draft -> inline message, no assist recorded', () => {
-  const root = fakeRoot();
-  const posted = [];
-  const h = mount(root, {
-    campaign: campaign(), me: { handle: '@me' },
-    onPosted: (url, draft, post) => posted.push({ url, draft, post }),
-  });
-  assert.ok(h.urlInput, 'inline URL field exists');
-  h.postedButton.dispatch('click');
-  assert.deepEqual(posted, []);
-  assert.equal(h.message.textContent, NOTHING_RECORDED_COPY);
-  h.destroy();
-});
-
-test('mount: URL provided -> assist recorded with quote + URL', () => {
-  const root = fakeRoot();
-  const posted = [];
-  const h = mount(root, {
-    campaign: campaign(), me: { handle: '@me' },
-    onPosted: (url, draft, post) => posted.push({ url, draft, post }),
-  });
-  h.textarea.value = OWN_WORDS;
-  h.urlInput.value = 'https://x.com/me/status/7';
-  h.postedButton.dispatch('click');
-  assert.equal(posted.length, 1);
-  assert.equal(posted[0].url, 'https://x.com/me/status/7');
-  assert.equal(posted[0].draft, OWN_WORDS);
-  assert.equal(posted[0].post.url, ANCHOR_URL);
-  assert.equal(h.message.textContent, POSTED_RECORDED_COPY);
-  h.destroy();
-});
-
-test('mount: URL optional — draft with no URL still records', () => {
-  const root = fakeRoot();
-  const posted = [];
-  const h = mount(root, {
-    campaign: campaign(), me: { handle: '@me' },
-    onPosted: (url, draft) => posted.push({ url, draft }),
-  });
-  h.textarea.value = OWN_WORDS;
-  h.postedButton.dispatch('click');
-  assert.deepEqual(posted, [{ url: '', draft: OWN_WORDS }]);
-  h.destroy();
-});
-
-test('mount: Cancel -> message, nothing recorded, URL cleared, draft kept', () => {
-  const root = fakeRoot();
-  const posted = [];
-  const h = mount(root, {
-    campaign: campaign(), me: { handle: '@me' },
-    onPosted: (url, draft) => posted.push({ url, draft }),
-  });
-  h.textarea.value = OWN_WORDS;
-  h.urlInput.value = 'https://x.com/me/status/7';
-  h.cancelButton.dispatch('click');
-  assert.deepEqual(posted, []);
-  assert.equal(h.urlInput.value, '');
-  assert.equal(h.textarea.value, OWN_WORDS, 'Cancel never destroys the draft');
-  assert.equal(h.message.textContent, NOTHING_RECORDED_COPY);
-  h.destroy();
-});
-
-test('mount: never calls a native prompt, even when one exists', () => {
-  const root = fakeRoot();
-  const promptCalls = [];
-  const prevPrompt = globalThis.prompt;
-  globalThis.prompt = (...args) => { promptCalls.push(args); return null; };
-  try {
-    const posted = [];
-    const h = mount(root, {
-      campaign: campaign(), me: { handle: '@me' },
-      onPosted: (url, draft) => posted.push({ url, draft }),
-    });
-    h.textarea.value = OWN_WORDS;
-    h.urlInput.value = 'https://x.com/me/status/7';
-    h.postedButton.dispatch('click');
-    assert.deepEqual(promptCalls, [], 'no native prompt may fire');
-    assert.equal(posted.length, 1);
-    h.destroy();
-  } finally {
-    if (prevPrompt === undefined) delete globalThis.prompt;
-    else globalThis.prompt = prevPrompt;
-  }
 });
 
 // --- 3. Creator name at ring creation ---

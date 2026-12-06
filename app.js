@@ -5,7 +5,7 @@
 //   #/rings[/<formatId>]   same dashboard; with a format id, the create
 //                          view opens with that format preselected
 //   #/campaign/<id>       campaign page — whole ring + join + share link
-//   #/composer/<id>       quote composer for that campaign
+//   #/composer/<id>       (old) opens the ring's feed
 //   #/discover            legacy route to the Campaigns view
 //   #/campaigns           Campaigns — ONE node view (V53): rings +
 //                          templates as nodes, edges from real data
@@ -25,7 +25,6 @@ import * as firstRun from './src/first-run.mjs';
 import * as inviteLanding from './src/invite-landing.mjs';
 import * as home from './src/home.mjs';
 import * as campaignPage from './src/campaign-page.mjs';
-import * as quoteComposer from './src/quote-composer.mjs';
 import * as discovery from './src/discovery.mjs';
 import * as demo from './src/demo.mjs';
 import * as updater from './src/updater.mjs';
@@ -558,6 +557,7 @@ function renderCampaign(view, id, opts = {}) {
       // Dec 5: a member added a post. Upload the ring so others can see it,
       // then announce it in the ring's chats (bridge; quiet if not connected).
       onLeaveRing: (id) => leaveRing(id),
+      onRingChanged: (id) => uploadRing(id),
       onDeleteRing: (id) => { void deleteRing(id); },
       onPostAdded: async ({ campaignId, post, showcase }) => {
         await uploadRing(campaignId);
@@ -628,52 +628,6 @@ function renderCampaign(view, id, opts = {}) {
   });
 }
 
-function renderComposer(view, id) {
-  return findCampaign(id).then((campaign) => {
-    if (!campaign) {
-      renderNotFound(view, id);
-      return;
-    }
-    view.textContent = '';
-    // Standalone composer route targets the founding post (the
-    // composer's own default when no ctx.post is given).
-    const target =
-      (campaign.posts && campaign.posts[0]) || campaign.anchorPost || null;
-    const handle = quoteComposer.mount(view, {
-      campaign,
-      me: store.me,
-      onPosted: (quoteUrl, draft) => {
-        const me = store.me;
-        if (me && me.handle && target && target.id) {
-          const updated = markContributed(campaign, target.id, me.handle, {
-            url: quoteUrl || undefined,
-            quoteText: String(draft || '').trim() || undefined,
-          });
-          const list = store.campaigns;
-          const idx = list.findIndex((c) => c.id === campaign.id);
-          if (idx >= 0) list[idx] = updated;
-          else list.push(updated);
-          store.saveCampaigns(list);
-        }
-        navigate('campaign', { campaignId: id });
-      },
-    });
-    // V80p: the pre-post checklist page is gone; three inline reminders
-    // stay with the composer (the similarity meter above covers "own words").
-    const checks = document.createElement('ul');
-    checks.className = 'prepost-checks';
-    for (const t of [
-      'In your own words: the meter warns you if your text is too close to the original.',
-      'Says that you know the developer or share a ring with them (the disclosure line).',
-      'Quotes or links the original post instead of copying it.',
-    ]) {
-      const li = document.createElement('li');
-      li.textContent = t;
-      checks.appendChild(li);
-    }
-    view.appendChild(checks);
-  });
-}
 
 let formatsCache = null;
 
@@ -1075,7 +1029,9 @@ async function route() {
       await renderCampaign(view, parsed.campaignId);
       break;
     case 'composer':
-      await renderComposer(view, parsed.campaignId);
+      // Dec 5: the in-Cabal composer is gone; old links open the ring's feed.
+      window.history.replaceState(null, '', `#/campaign/${encodeURIComponent(parsed.campaignId)}`);
+      await renderCampaign(view, parsed.campaignId);
       break;
     case 'discover':
     case 'campaigns':

@@ -19,9 +19,9 @@ design contract is `REDESIGN-BRIEF.md`.
   that game's dashboard — live campaign, your turn, your rings.
 - Campaigns: one game, one post to amplify, a window, and the whole ring
   with who's posted. A campaign is a link; the link is the invite.
-- Quote composer fed by the campaign: drafts with the original attached,
-  and a browser-local similarity gate (SimHash + word 3-grams) that warns
-  like a password meter — it never blocks a post.
+- Share buttons on every ring post: Quote or Repost opens X or Bluesky with
+  the post attached, Copy link copies it. You write in the platform itself,
+  then tap "I shared it".
 - Discovery: campaigns with similar games (tag match) and popular
   campaigns (member count), over a public static list
   (`data/campaigns.json`). A campaign lists only with a real game page
@@ -66,8 +66,8 @@ Serve the folder and open `http://localhost:8000` in your browser — no account
 
 1. **Your game:** Tell Cabal your game (name, Steam/itch links, tags). That is your dashboard.
 2. **Start a campaign:** One post to amplify, a window, and the ring. Share the campaign link — anyone with it opens the app straight into the campaign and can join.
-3. **Your turn:** Open a campaign where you owe a quote-post. Write it in your own words with the original attached; the similarity gate warns if it reads too close to the original, and never stops you.
-4. **Post it yourself:** Open the draft in X or Bluesky and tap Post in the platform's own composer. Then tap "I posted it" so the ring sees you posted.
+3. **Share a ringmate's post:** Tap Quote or Repost on it. X or Bluesky opens with the post attached; write in your own words and tap Post there.
+4. **Mark it:** Tap "I shared it" so the ring sees it. You can undo it right after.
 5. **Discover:** Find campaigns with similar games or popular campaigns, and join rings that need your voice.
 
 All user data (game, campaigns, drafts, checklist state) stays in your browser's `localStorage` and can be cleared at any time through your browser's site data settings.

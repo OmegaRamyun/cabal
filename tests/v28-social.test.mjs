@@ -77,15 +77,15 @@ test('markPosted (deprecated): stamps contributedAt on posts[0], unknown handle 
   assert.notEqual(noop, c);
 });
 
-test('demo: contributors carry contributedAt + quoteText in their own words (assists on posts[0])', () => {
+test('demo: contributors carry contributedAt + a short receipt (assists on posts[0])', () => {
   const [live, , fest] = demoCampaigns(NOW);
   const assistOf = (c, handle) => c.posts[0].assists.find((a) => a.handle === handle);
   const moss = assistOf(live, '@mossplays');
   assert.equal(relativeTime(moss.contributedAt, NOW), '2h');
-  assert.match(moss.quoteText, /cozy/);
+  assert.match(moss.quoteText, /Quoted/);
   const pip = assistOf(live, '@pipdraws');
   assert.equal(relativeTime(pip.contributedAt, NOW), '5h');
-  assert.ok(pip.quoteText.length > 10);
+  assert.match(pip.quoteText, /Reposted/);
   const festMoss = assistOf(fest, '@mossplays');
   assert.equal(relativeTime(festMoss.contributedAt, NOW), '1d');
   assert.equal(assistOf(live, '@junebakes'), undefined, 'June has not contributed');
